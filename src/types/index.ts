@@ -649,6 +649,8 @@ export interface NotificationItem {
   teacherId?: string;
   teacherName?: string;
   action?: string;
+  attendanceDate?: string;
+  date?: string;
   salaryPaymentId?: string;
   salaryMonth?: string;
   applicantUid?: string;

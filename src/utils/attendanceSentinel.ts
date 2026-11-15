@@ -10,7 +10,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { InstitutionSettings, TeacherAttendanceEvent, AttendanceSchedule } from '../types';
-import { getTodayDateString, getCurrentTimeString } from './formatters';
+import { getTodayDateString, getCurrentTimeString, formatDate } from './formatters';
 import { timeStringToMinutes } from './scheduleAndIntervalHelper';
 import { logAudit } from './auditLogger';
 
@@ -98,14 +98,18 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
         // 1. MISSED CHECK-OUT NOTIFICATION
         if (currentMinutes > scheduledMinutes && !currentOpenCheckIn.missedCheckoutNotified) {
           try {
+            const attDate = currentOpenCheckIn.date || today;
+            const dateBn = formatDate(attDate, true);
+
             if (settings.missedCheckOutNotifyAdmin !== false) {
               await addDoc(collection(db, 'notifications'), {
                 title: `মিসড চেক-আউট নোটিশ: ${currentOpenCheckIn.teacherName}`,
-                message: `${currentOpenCheckIn.teacherName} (${currentOpenCheckIn.teacherId}) '${scheduleName}'-এ চেক-ইন করলেও নির্ধারিত প্রস্থান সময় ${scheduledCheckoutTime}-এ চেক-আউট সম্পন্ন করেননি।`,
+                message: `${currentOpenCheckIn.teacherName} (${currentOpenCheckIn.teacherId}) - তারিখ: ${dateBn}, '${scheduleName}'-এ চেক-ইন করলেও নির্ধারিত প্রস্থান সময় ${scheduledCheckoutTime}-এ চেক-আউট সম্পন্ন করেননি।`,
                 type: 'missed_checkout',
                 linkPage: 'teacherAttendance',
                 teacherId: currentOpenCheckIn.teacherId,
                 teacherName: currentOpenCheckIn.teacherName,
+                attendanceDate: attDate,
                 action: 'check_out',
                 targetRole: ['admin', 'principal'],
                 read: false,
@@ -116,11 +120,12 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
             if (settings.missedCheckOutNotifyTeacher !== false && currentOpenCheckIn.teacherUid) {
               await addDoc(collection(db, 'notifications'), {
                 title: 'চেক-আউট রিমাইন্ডার নোটিশ',
-                message: `সম্মানিত ${currentOpenCheckIn.teacherName}, আপনার আজকের '${scheduleName}' নির্ধারিত প্রস্থান সময় (${scheduledCheckoutTime}) অতিক্রম করেছে। অনুগ্রহ করে দ্রুত চেক-আউট সম্পন্ন করুন।`,
+                message: `সম্মানিত ${currentOpenCheckIn.teacherName}, আপনার ${dateBn} তারিখের '${scheduleName}' নির্ধারিত প্রস্থান সময় (${scheduledCheckoutTime}) অতিক্রম করেছে। অনুগ্রহ করে দ্রুত চেক-আউট সম্পন্ন করুন।`,
                 type: 'missed_checkout',
                 linkPage: 'teacherAttendance',
                 teacherId: currentOpenCheckIn.teacherId,
                 teacherName: currentOpenCheckIn.teacherName,
+                attendanceDate: attDate,
                 action: 'check_out',
                 targetUid: currentOpenCheckIn.teacherUid,
                 read: false,
@@ -145,13 +150,15 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
             const cutoffHours = Math.floor(autoCutoffMinutes / 60) % 24;
             const cutoffM = autoCutoffMinutes % 60;
             const cutoffTimeString = `${String(cutoffHours).padStart(2, '0')}:${String(cutoffM).padStart(2, '0')}:00`;
+            const attDate = currentOpenCheckIn.date || today;
+            const dateBn = formatDate(attDate, true);
 
             const autoEventData: Omit<TeacherAttendanceEvent, 'id'> = {
               teacherId: currentOpenCheckIn.teacherId,
               teacherName: currentOpenCheckIn.teacherName,
               teacherDocId: currentOpenCheckIn.teacherDocId,
               teacherUid: currentOpenCheckIn.teacherUid,
-              date: today,
+              date: attDate,
               eventType: 'check_out',
               scheduleId: currentOpenCheckIn.scheduleId,
               scheduleName: currentOpenCheckIn.scheduleName,
@@ -174,11 +181,12 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
             if (settings.autoCheckOutNotifyAdmin !== false) {
               await addDoc(collection(db, 'notifications'), {
                 title: `অটো চেক-আউট কার্যকর: ${currentOpenCheckIn.teacherName}`,
-                message: `${currentOpenCheckIn.teacherName} (${currentOpenCheckIn.teacherId})-এর '${scheduleName}' খোলা সেশনটি অতিরিক্ত ${waitingPeriod} মিনিট অপেক্ষার পর স্বয়ংক্রিয়ভাবে Auto Check-Out করা হয়েছে।`,
+                message: `${currentOpenCheckIn.teacherName} (${currentOpenCheckIn.teacherId})-এর ${dateBn} তারিখের '${scheduleName}' খোলা সেশনটি অতিরিক্ত ${waitingPeriod} মিনিট অপেক্ষার পর স্বয়ংক্রিয়ভাবে Auto Check-Out করা হয়েছে।`,
                 type: 'auto_checkout',
                 linkPage: 'teacherAttendance',
                 teacherId: currentOpenCheckIn.teacherId,
                 teacherName: currentOpenCheckIn.teacherName,
+                attendanceDate: attDate,
                 action: 'check_out',
                 targetRole: ['admin', 'principal'],
                 read: false,
@@ -189,11 +197,12 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
             if (settings.autoCheckOutNotifyTeacher !== false && currentOpenCheckIn.teacherUid) {
               await addDoc(collection(db, 'notifications'), {
                 title: 'অটো চেক-আউট সম্পন্ন হয়েছে',
-                message: `সম্মানিত ${currentOpenCheckIn.teacherName}, আপনার আজকের '${scheduleName}' সেশনটি নির্ধারিত সময়সীমা উত্তীর্ণ হওয়ায় সিস্টেম কর্তৃক স্বয়ংক্রিয়ভাবে (${cutoffTimeString}) অটো চেক-আউট সম্পন্ন করা হয়েছে।`,
+                message: `সম্মানিত ${currentOpenCheckIn.teacherName}, আপনার ${dateBn} তারিখের '${scheduleName}' সেশনটি নির্ধারিত সময়সীমা উত্তীর্ণ হওয়ায় সিস্টেম কর্তৃক স্বয়ংক্রিয়ভাবে (${cutoffTimeString}) অটো চেক-আউট সম্পন্ন করা হয়েছে।`,
                 type: 'auto_checkout',
                 linkPage: 'teacherAttendance',
                 teacherId: currentOpenCheckIn.teacherId,
                 teacherName: currentOpenCheckIn.teacherName,
+                attendanceDate: attDate,
                 action: 'check_out',
                 targetUid: currentOpenCheckIn.teacherUid,
                 read: false,

@@ -19,6 +19,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { NotificationItem } from '../types';
+import { formatNotificationTimestamp, formatDate } from '../utils/formatters';
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -168,8 +169,25 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onNavigate }) =
       fullText.includes('চেক-আউট') || 
       fullText.toLowerCase().includes('check-out');
 
+    // Extract targeted attendance date: from notif.attendanceDate, notif.date, or from message/createdAt
+    let targetDate = notif.attendanceDate || notif.date || '';
+    if (!targetDate && notif.createdAt) {
+      try {
+        const d = new Date(notif.createdAt);
+        if (!isNaN(d.getTime())) {
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          targetDate = `${y}-${m}-${day}`;
+        }
+      } catch (e) {
+        targetDate = '';
+      }
+    }
+
     const notifPayload = {
       teacherId: matchedTeacherId,
+      attendanceDate: targetDate,
       action: isCheckoutNotice ? 'check_out' : 'view',
       title: notif.title || '',
       message: notif.message || '',
@@ -180,6 +198,9 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onNavigate }) =
     if (targetPage === 'teacherAttendance' || isCheckoutNotice) {
       if (matchedTeacherId) {
         sessionStorage.setItem('open_attendance_teacher', matchedTeacherId);
+      }
+      if (targetDate) {
+        sessionStorage.setItem('open_attendance_date', targetDate);
       }
       sessionStorage.setItem('open_attendance_action', isCheckoutNotice ? 'check_out' : 'view');
       sessionStorage.setItem('open_attendance_notif_payload', JSON.stringify(notifPayload));
@@ -380,6 +401,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onNavigate }) =
                         n.type === 'auto_checkout' || 
                         fullText.includes('চেক-আউট') || 
                         fullText.toLowerCase().includes('check-out');
+                      const attDate = n.attendanceDate || n.date || (n.createdAt ? n.createdAt.split('T')[0] : '');
 
                       return (
                         <div
@@ -397,6 +419,15 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onNavigate }) =
                           </div>
                           <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">{n.message}</p>
                           
+                          {attDate && (isCheckout || n.type === 'missed_checkout' || n.type === 'auto_checkout') && (
+                            <div className="flex items-center space-x-1.5 pt-0.5">
+                              <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-semibold">
+                                <Clock className="w-2.5 h-2.5 text-blue-600" />
+                                <span>{language === 'bn' ? `হাজিরা তারিখ: ${formatDate(attDate, true)}` : `Attendance Date: ${formatDate(attDate, false)}`}</span>
+                              </span>
+                            </div>
+                          )}
+
                           {/* Target Navigation Action Pill */}
                           <div className="pt-1 flex items-center justify-between gap-2">
                             {isCheckout ? (
@@ -435,7 +466,9 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onNavigate }) =
                                 {language === 'bn' ? 'সংশ্লিষ্ট পেজে যান →' : 'Open Page →'}
                               </span>
                             )}
-                            <span className="text-[9px] text-slate-400 block">{new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            <span className="text-[10px] font-medium text-slate-500 block text-right shrink-0">
+                              {formatNotificationTimestamp(n.createdAt, language === 'bn')}
+                            </span>
                           </div>
                         </div>
                       );

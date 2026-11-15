@@ -103,3 +103,52 @@ export function formatSalaryMonth(monthStr: string, isBengali: boolean = true): 
   }
   return `${monthsEn[monthIdx]} ${year}`;
 }
+
+export function formatNotificationTimestamp(createdAt: string, isBengali: boolean = true): string {
+  if (!createdAt) return '';
+  const date = new Date(createdAt);
+  if (isNaN(date.getTime())) return createdAt;
+
+  const now = new Date();
+  
+  const isToday = date.getFullYear() === now.getFullYear() &&
+                  date.getMonth() === now.getMonth() &&
+                  date.getDate() === now.getDate();
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const isYesterday = date.getFullYear() === yesterday.getFullYear() &&
+                      date.getMonth() === yesterday.getMonth() &&
+                      date.getDate() === yesterday.getDate();
+
+  let hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12 || 12;
+  const timeFormatted = isBengali 
+    ? `${toBengaliNumber(hours)}:${toBengaliNumber(minutes)} ${ampm}`
+    : `${hours}:${minutes} ${ampm}`;
+
+  if (isToday) {
+    return isBengali ? `আজ, ${timeFormatted}` : `Today, ${timeFormatted}`;
+  }
+
+  if (isYesterday) {
+    return isBengali ? `গতকাল, ${timeFormatted}` : `Yesterday, ${timeFormatted}`;
+  }
+
+  const monthsBnShort = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+  const monthsEnShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  if (isBengali) {
+    const dayBn = toBengaliNumber(date.getDate());
+    const monthBn = monthsBnShort[date.getMonth()];
+    const yearBn = date.getFullYear() !== now.getFullYear() ? ` ${toBengaliNumber(date.getFullYear())}` : '';
+    return `${dayBn} ${monthBn}${yearBn}, ${timeFormatted}`;
+  } else {
+    const day = date.getDate();
+    const month = monthsEnShort[date.getMonth()];
+    const year = date.getFullYear() !== now.getFullYear() ? ` ${date.getFullYear()}` : '';
+    return `${day} ${month}${year}, ${timeFormatted}`;
+  }
+}

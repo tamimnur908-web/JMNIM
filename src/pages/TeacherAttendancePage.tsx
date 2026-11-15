@@ -281,7 +281,10 @@ export const TeacherAttendancePage: React.FC = () => {
     let timer: NodeJS.Timeout | null = null;
 
     const handleFocusAttendance = (e: any) => {
-      const { teacherId, action } = e.detail || {};
+      const { teacherId, action, attendanceDate } = e.detail || {};
+      if (attendanceDate) {
+        setSelectedDate(attendanceDate);
+      }
       if (teacherId) {
         setSelectedTeacherId(teacherId);
         setFocusedTeacherId(teacherId);
@@ -294,19 +297,24 @@ export const TeacherAttendancePage: React.FC = () => {
       setTimeout(() => {
         const targetCard = (teacherId && document.getElementById(`teacher-card-${teacherId}`)) || document.getElementById('attendance-entry-controls');
         targetCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 120);
+      }, 150);
 
-      // Highlight stays for 4.5 seconds and then vanishes automatically
+      // Highlight stays for 6 seconds and then vanishes automatically
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         setFocusedTeacherId(null);
         setHighlightCheckout(false);
-      }, 4500);
+      }, 6000);
     };
 
     window.addEventListener('focus_teacher_attendance', handleFocusAttendance);
 
     // Initial check from sessionStorage (when navigated from another page)
+    const storedDate = sessionStorage.getItem('open_attendance_date');
+    if (storedDate) {
+      setSelectedDate(storedDate);
+      sessionStorage.removeItem('open_attendance_date');
+    }
     const storedTeacher = sessionStorage.getItem('open_attendance_teacher');
     const storedAction = sessionStorage.getItem('open_attendance_action');
     if (storedTeacher) {
@@ -320,17 +328,17 @@ export const TeacherAttendancePage: React.FC = () => {
     }
     sessionStorage.removeItem('open_attendance_notif_payload');
 
-    if (storedTeacher || storedAction) {
+    if (storedTeacher || storedAction || storedDate) {
       setTimeout(() => {
         const targetCard = (storedTeacher && document.getElementById(`teacher-card-${storedTeacher}`)) || document.getElementById('attendance-entry-controls');
         targetCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 250);
+      }, 300);
 
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         setFocusedTeacherId(null);
         setHighlightCheckout(false);
-      }, 4500);
+      }, 6000);
     }
 
     return () => {
@@ -1395,6 +1403,27 @@ export const TeacherAttendancePage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* NOTIFICATION TARGETED HISTORICAL DATE BANNER */}
+      {focusedTeacherId && selectedDate !== getTodayDateString() && (
+        <div className="p-3 bg-amber-50 rounded-2xl border border-amber-300 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs animate-fadeIn">
+          <div className="flex items-center space-x-2">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping shrink-0" />
+            <span className="font-bold text-amber-900">
+              {isBn 
+                ? `বিজ্ঞপ্তির নির্দেশনায় ${formatDisplayDateHeader(selectedDate, true)}-এর হাজিরা রেকর্ড প্রদর্শিত হচ্ছে।` 
+                : `Displaying attendance record for ${formatDisplayDateHeader(selectedDate, false)} as directed by notification.`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleToday}
+            className="px-2.5 py-1 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg font-bold text-[11px] shadow-2xs transition shrink-0"
+          >
+            {isBn ? "আজকের হাজিরায় ফিরুন →" : "Back to Today →"}
+          </button>
+        </div>
+      )}
 
       {/* HOLIDAY NOTIFICATION BANNER */}
       {selectedDateClassification.isHoliday && (
