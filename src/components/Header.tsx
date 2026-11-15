@@ -168,19 +168,25 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onNavigate }) =
       fullText.includes('চেক-আউট') || 
       fullText.toLowerCase().includes('check-out');
 
+    const notifPayload = {
+      teacherId: matchedTeacherId,
+      action: isCheckoutNotice ? 'check_out' : 'view',
+      title: notif.title || '',
+      message: notif.message || '',
+      type: notif.type || '',
+      createdAt: notif.createdAt || ''
+    };
+
     if (targetPage === 'teacherAttendance' || isCheckoutNotice) {
       if (matchedTeacherId) {
         sessionStorage.setItem('open_attendance_teacher', matchedTeacherId);
       }
       sessionStorage.setItem('open_attendance_action', isCheckoutNotice ? 'check_out' : 'view');
+      sessionStorage.setItem('open_attendance_notif_payload', JSON.stringify(notifPayload));
 
       // Dispatch instant custom event for when teacher attendance is already the active page
       window.dispatchEvent(new CustomEvent('focus_teacher_attendance', {
-        detail: {
-          teacherId: matchedTeacherId,
-          action: isCheckoutNotice ? 'check_out' : 'view',
-          title: notif.title
-        }
+        detail: notifPayload
       }));
     }
 
