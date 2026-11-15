@@ -5,7 +5,8 @@ import {
   where, 
   addDoc, 
   updateDoc, 
-  doc 
+  doc,
+  setDoc 
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { InstitutionSettings, TeacherAttendanceEvent, AttendanceSchedule } from '../types';
@@ -205,6 +206,53 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
           }
         }
       }
+    }
+
+    // 3. Auto Holiday Sentinel Check (Rule 2: Zero teachers check in after cutoff)
+    try {
+      const cutoffTime = settings.attendanceCutoffTime || '12:00';
+      const [cHours, cMins] = cutoffTime.split(':').map(Number);
+      const cutoffMinutes = (cHours || 12) * 60 + (cMins || 0);
+
+      const weeklyHolidays = settings.weeklyHolidays || ['Friday'];
+      const dayNameEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][now.getDay()];
+      const isWeekly = weeklyHolidays.some(h => h.toLowerCase() === dayNameEn.toLowerCase());
+
+      if (!isWeekly && currentMinutes >= cutoffMinutes) {
+        const spSnap = await getDocs(collection(db, 'special_holidays'));
+        let isSpecial = false;
+        spSnap.forEach(d => {
+          const data = d.data();
+          if (today >= data.startDate && today <= data.endDate) {
+            isSpecial = true;
+          }
+        });
+
+        if (!isSpecial) {
+          const hasAnyCheckIn = events.some(e => e.eventType === 'check_in');
+          if (!hasAnyCheckIn) {
+            const autoRef = doc(db, 'auto_holidays', today);
+            const autoSnap = await getDocs(query(collection(db, 'auto_holidays'), where('date', '==', today)));
+            if (autoSnap.empty) {
+              await setDoc(autoRef, {
+                date: today,
+                reason: 'কোনো শিক্ষক হাজিরা দেননি (স্বয়ংক্রিয় ছুটি)',
+                status: 'confirmed',
+                createdAt: now.toISOString()
+              });
+              await logAudit({
+                action: 'Auto Holiday Classified by Sentinel',
+                module: 'Attendance & Holiday Management',
+                performedBy: 'System Sentinel',
+                performedByRole: 'system',
+                details: `তারিখ ${today}: নির্ধারিত কাট-অফ (${cutoffTime}) অতিক্রান্ত হলেও কোনো শিক্ষক হাজিরা না দেওয়ায় দিনটি অটো ছুটি ঘোষিত হয়েছে।`
+              });
+            }
+          }
+        }
+      }
+    } catch (holidaySentinelErr) {
+      console.warn("Error running auto-holiday sentinel check:", holidaySentinelErr);
     }
   } catch (err) {
     console.warn("Error running attendance sentinel:", err);

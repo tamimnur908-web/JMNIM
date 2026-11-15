@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
@@ -43,8 +43,29 @@ import {
   Check,
   Settings,
   Smartphone,
-  Lock
+  Lock,
+  ChevronLeft,
+  ChevronRight,
+  Printer,
+  Download,
+  Search,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { 
+  SpecialHoliday, 
+  AutoHolidayRecord 
+} from '../types';
+import { 
+  formatDisplayDateHeader, 
+  classifyDate, 
+  calculateAttendanceReport, 
+  AttendanceReportSummary,
+  DateClassification,
+  getDayNameBn
+} from '../utils/holidayHelper';
 import { calculateHaversineDistance } from '../utils/geo';
 import { 
   formatNumber, 
@@ -122,6 +143,27 @@ export const TeacherAttendancePage: React.FC = () => {
   const [rejectingApp, setRejectingApp] = useState<TeacherLeaveApplication | null>(null);
   const [rejectionRemark, setRejectionRemark] = useState<string>('');
 
+  // Date Navigation & Management Accordion State (Screenshot 1)
+  const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString());
+  const [selectedDateEvents, setSelectedDateEvents] = useState<TeacherAttendanceEvent[]>([]);
+  const [specialHolidays, setSpecialHolidays] = useState<SpecialHoliday[]>([]);
+  const [autoHolidays, setAutoHolidays] = useState<AutoHolidayRecord[]>([]);
+  const [managementAccordionOpen, setManagementAccordionOpen] = useState<boolean>(false);
+  const [teacherSearchTerm, setTeacherSearchTerm] = useState<string>('');
+
+  // Attendance Report Modal State (Screenshot 2)
+  const [showReportModal, setShowReportModal] = useState<boolean>(false);
+  const [reportStartDate, setReportStartDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(1); // 1st of current month
+    return d.toISOString().split('T')[0];
+  });
+  const [reportEndDate, setReportEndDate] = useState<string>(getTodayDateString());
+  const [reportSortBy, setReportSortBy] = useState<'designation' | 'id'>('designation');
+  const [generatedReport, setGeneratedReport] = useState<AttendanceReportSummary | null>(null);
+  const [showReportResultModal, setShowReportResultModal] = useState<boolean>(false);
+  const [generatingReport, setGeneratingReport] = useState<boolean>(false);
+
   // Leave Application Form (Teacher)
   const [leaveForm, setLeaveForm] = useState({
     leaveType: 'illness' as LeaveType,
@@ -152,6 +194,25 @@ export const TeacherAttendancePage: React.FC = () => {
     (currentUser?.uid && t.userId === currentUser.uid) || 
     (userProfile?.teacherId && t.teacherId === userProfile.teacherId)
   );
+
+  const filteredTeachers = useMemo(() => {
+    let list: Teacher[] = [];
+    if (!isAdminOrSuperAdmin) {
+      list = myLinkedTeacher ? [myLinkedTeacher] : [];
+    } else {
+      list = teachersList.filter(t => t.employmentStatus !== 'inactive');
+    }
+
+    if (teacherSearchTerm.trim()) {
+      const q = teacherSearchTerm.toLowerCase();
+      list = list.filter(t => 
+        t.fullName.toLowerCase().includes(q) || 
+        t.teacherId.toLowerCase().includes(q) ||
+        (t.designation || '').toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [isAdminOrSuperAdmin, myLinkedTeacher, teachersList, teacherSearchTerm]);
 
   // 1. Real-time listeners for Teachers, Schedules, Events, and Leaves
   useEffect(() => {
@@ -207,6 +268,192 @@ export const TeacherAttendancePage: React.FC = () => {
       unsubLeaves();
     };
   }, [currentUser, userProfile, isAdminOrSuperAdmin]);
+
+  // Selected Date Attendance Events Listener
+  useEffect(() => {
+    const qEvents = query(collection(db, 'teacher_attendance_events'), where('date', '==', selectedDate));
+    const unsub = onSnapshot(qEvents, (snap) => {
+      const eList: TeacherAttendanceEvent[] = [];
+      snap.forEach(d => eList.push({ id: d.id, ...d.data() } as TeacherAttendanceEvent));
+      eList.sort((a, b) => (b.time > a.time ? 1 : -1));
+      setSelectedDateEvents(eList);
+    });
+    return () => unsub();
+  }, [selectedDate]);
+
+  // Special & Auto Holidays Listeners
+  useEffect(() => {
+    const unsubSpec = onSnapshot(collection(db, 'special_holidays'), (snap) => {
+      const list: SpecialHoliday[] = [];
+      snap.forEach(d => list.push({ id: d.id, ...d.data() } as SpecialHoliday));
+      setSpecialHolidays(list);
+    });
+    const unsubAuto = onSnapshot(collection(db, 'auto_holidays'), (snap) => {
+      const list: AutoHolidayRecord[] = [];
+      snap.forEach(d => list.push({ id: d.id, ...d.data() } as AutoHolidayRecord));
+      setAutoHolidays(list);
+    });
+    return () => {
+      unsubSpec();
+      unsubAuto();
+    };
+  }, []);
+
+  const handlePrevDate = () => {
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setDate(dt.getDate() - 1);
+    const prevStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    setSelectedDate(prevStr);
+  };
+
+  const handleNextDate = () => {
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setDate(dt.getDate() + 1);
+    const nextStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    setSelectedDate(nextStr);
+  };
+
+  const handleToday = () => {
+    setSelectedDate(getTodayDateString());
+  };
+
+  const selectedDateClassification = classifyDate(
+    selectedDate,
+    settings,
+    specialHolidays,
+    autoHolidays,
+    selectedDateEvents
+  );
+
+  // Generate Report Handler (Screenshot 2)
+  const handleGenerateReport = async () => {
+    if (!reportStartDate || !reportEndDate) {
+      alert(isBn ? 'অনুগ্রহ করে শুরু ও শেষের তারিখ নির্বাচন করুন।' : 'Please select start and end date.');
+      return;
+    }
+    if (reportStartDate > reportEndDate) {
+      alert(isBn ? 'শুরুর তারিখ অবশ্যই শেষের তারিখের আগে বা সমান হতে হবে।' : 'Start date must be before or equal to end date.');
+      return;
+    }
+
+    setGeneratingReport(true);
+    try {
+      const qRange = query(
+        collection(db, 'teacher_attendance_events'),
+        where('date', '>=', reportStartDate),
+        where('date', '<=', reportEndDate)
+      );
+      const snapRange = await getDocs(qRange);
+      const rangeEvents: TeacherAttendanceEvent[] = [];
+      snapRange.forEach(d => rangeEvents.push({ id: d.id, ...d.data() } as TeacherAttendanceEvent));
+
+      const eligible = isAdminOrSuperAdmin
+        ? teachersList.filter(t => t.employmentStatus !== 'inactive')
+        : (myLinkedTeacher ? [myLinkedTeacher] : []);
+
+      const report = calculateAttendanceReport(
+        reportStartDate,
+        reportEndDate,
+        eligible,
+        rangeEvents,
+        leaveApplications,
+        settings,
+        specialHolidays,
+        autoHolidays,
+        reportSortBy
+      );
+
+      setGeneratedReport(report);
+      setShowReportModal(false);
+      setShowReportResultModal(true);
+    } catch (err: any) {
+      alert(isBn ? 'রিপোর্ট তৈরিতে ব্যর্থ: ' + err.message : 'Failed to generate report: ' + err.message);
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
+
+  const handleExportExcel = (report: AttendanceReportSummary) => {
+    const wb = XLSX.utils.book_new();
+    
+    // Summary Sheet
+    const summaryData = [
+      ['জামিয়া মাদীনাতুন নূর ইসলামিয়া মাদরাসা'],
+      ['Jamia Madinatun Nur Islamia Madrasha'],
+      ['শিক্ষক হাজিরা ও ছুটি বিবরণী প্রতিবেদন (Faculty Attendance Report)'],
+      ['তারিখ পরিসীমা (Date Range):', `${report.startDate} to ${report.endDate}`],
+      ['প্রতিবেদন তৈরির তারিখ (Generated At):', new Date().toLocaleString()],
+      [],
+      ['সূচক (Metric)', 'মান (Value)'],
+      ['মোট দিন (Calendar Days)', report.totalCalendarDays],
+      ['মোট কর্মদিবস (Working Days)', report.totalWorkingDays],
+      ['মোট সাপ্তাহিক ছুটি (Weekly Holidays)', report.totalWeeklyHolidays],
+      ['মোট বিশেষ ছুটি (Special Holidays)', report.totalSpecialHolidays],
+      ['মোট অটো ছুটি (Auto Holidays)', report.totalAutoHolidays],
+      ['মোট প্রতিষ্ঠান বন্ধের দিন (Total Closed Days)', report.totalClosedDays],
+      ['সামগ্রিক উপস্থিতি হার (Overall Attendance %)', `${report.overallAttendancePercentage}%`],
+      ['সামগ্রিক অনুপস্থিতি হার (Overall Absence %)', `${report.overallAbsencePercentage}%`],
+    ];
+    const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
+
+    // Teachers Stats Sheet
+    const teachersHeader = [
+      'শিক্ষক আইডি (Teacher ID)',
+      'শিক্ষকের নাম (Teacher Name)',
+      'পদবী (Designation)',
+      'মোট কর্মদিবস (Working Days)',
+      'উপস্থিতির দিন (Present Days)',
+      'অনুপস্থিতির দিন (Absent Days)',
+      'অনুমোদিত ছুটি (Approved Leave Days)',
+      'দেরিতে উপস্থিতি (Late Count)',
+      'আগে প্রস্থান (Early Leave Count)',
+      'মিসড চেক-আউট (Missed Checkout Count)',
+      'হাজিরার শতকরা হার (Attendance %)',
+      'অনুপস্থিতির শতকরা হার (Absence %)'
+    ];
+    const teachersRows = report.teachersStats.map(t => [
+      t.teacherId,
+      t.teacherName,
+      t.designation,
+      report.totalWorkingDays,
+      t.totalPresentDays,
+      t.totalAbsentDays,
+      t.totalLeaveDays,
+      t.lateCount,
+      t.earlyLeaveCount,
+      t.missedCheckoutCount,
+      `${t.attendancePercentage}%`,
+      `${t.absencePercentage}%`
+    ]);
+    const wsTeachers = XLSX.utils.aoa_to_sheet([teachersHeader, ...teachersRows]);
+    XLSX.utils.book_append_sheet(wb, wsTeachers, 'Faculty_Attendance');
+
+    XLSX.writeFile(wb, `Faculty_Attendance_Report_${report.startDate}_to_${report.endDate}.xlsx`);
+  };
+
+  // Helper to format time to Bangla period format e.g. "সকাল ৮:২৯"
+  const formatTimeToBangla = (timeStr?: string): string => {
+    if (!timeStr) return '—';
+    const parts = timeStr.split(':');
+    if (parts.length < 2) return timeStr;
+    const hours = parseInt(parts[0], 10);
+    const minutes = parts[1];
+    let period = isBn ? 'সকাল' : 'AM';
+    if (hours >= 12 && hours < 15) {
+      period = isBn ? 'দুপুর' : 'PM';
+    } else if (hours >= 15 && hours < 18) {
+      period = isBn ? 'বিকেল' : 'PM';
+    } else if (hours >= 18 && hours < 20) {
+      period = isBn ? 'সন্ধ্যা' : 'PM';
+    } else if (hours >= 20 || hours < 5) {
+      period = isBn ? 'রাত' : 'AM';
+    }
+    const displayHours = hours > 12 ? hours - 12 : (hours === 0 ? 12 : hours);
+    return `${period} ${displayHours}:${minutes}`;
+  };
 
   // Run Sentinel periodically
   useEffect(() => {
@@ -996,78 +1243,179 @@ export const TeacherAttendancePage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center space-x-2">
-            <MapPin className="w-5 h-5 text-blue-600" />
-            <span>{isBn ? "শিক্ষক জিপিএস হাজিরা ও শিডিউল টাইমলাইন" : "Teacher GPS Attendance & Schedules"}</span>
+            <CalendarDays className="w-5 h-5 text-blue-600" />
+            <span>{isBn ? "শিক্ষক হাজিরার তালিকা" : "Teacher Attendance List"}</span>
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             {isBn 
-              ? "একাধিক সেশন, সাময়িক প্রস্থান ও পুনরাগমন ইন্টারভাল, ব্যক্তিগত শিডিউল এবং সরাসরি ছুটির আবেদন ব্যবস্থা"
-              : "Multiple sessions, repeat intervals, individual schedules, and integrated leave system."}
+              ? "জামিয়া মাদীনাতুন নূর ইসলামিয়া মাদরাসা • জিপিএস ও সময়ভিত্তিক হাজিরা পর্যবেক্ষণ" 
+              : "Jamia Madinatun Nur Islamia Madrasha • GPS Attendance & Time Tracking"}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Apply Leave Button (Always available for Teachers and Admins) */}
+          {/* View Attendance Report Button (Screenshot 2 Trigger) */}
           <button
             type="button"
-            onClick={() => setShowApplyLeaveModal(true)}
-            className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs"
+            onClick={() => setShowReportModal(true)}
+            className="px-3.5 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-sm"
           >
-            <CalendarDays className="w-4 h-4" />
-            <span>{isBn ? "ছুটির আবেদন করুন" : "Apply for Leave"}</span>
+            <Printer className="w-4 h-4 text-amber-400" />
+            <span>{isBn ? "শিক্ষকের হাজিরার রিপোর্ট" : "Attendance Reports"}</span>
           </button>
 
-          {/* Admin Specific Action Buttons */}
-          {isAdminOrSuperAdmin && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowGrantLeaveModal(true)}
-                className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-1 shadow-xs"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>{isBn ? "শিক্ষককে ছুটি প্রদান" : "Grant Leave"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowLeaveApprovalsModal(true)}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center space-x-1 shadow-xs"
-              >
-                <FileCheck className="w-3.5 h-3.5" />
-                <span>{isBn ? "ছুটির আবেদনসমূহ" : "Leave Requests"}</span>
-                {leaveApplications.filter(l => l.status === 'pending').length > 0 && (
-                  <span className="w-4 h-4 rounded-full bg-white text-blue-700 text-[10px] font-black flex items-center justify-center animate-pulse">
-                    {leaveApplications.filter(l => l.status === 'pending').length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingSchedule(null);
-                  setShowScheduleModal(true);
-                }}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition flex items-center space-x-1 shadow-xs"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>{isBn ? "শিডিউল কনফিগারেশন" : "Schedules"}</span>
-              </button>
-            </>
-          )}
-
+          {/* Toggle Management Accordion */}
           <button
             type="button"
-            onClick={() => requestLocation(true)}
-            disabled={locating}
-            className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 transition"
-            title={isBn ? "জিপিএস রিফ্রেশ" : "Refresh GPS"}
+            onClick={() => setManagementAccordionOpen(!managementAccordionOpen)}
+            className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-bold transition flex items-center space-x-1 shadow-xs"
           >
-            <RotateCw className={`w-3.5 h-3.5 ${locating ? 'animate-spin text-blue-600' : ''}`} />
+            <Settings className="w-3.5 h-3.5 text-slate-600" />
+            <span>{isBn ? "ব্যবস্থাপনা" : "Management"}</span>
+            {managementAccordionOpen ? (
+              <ChevronUp className="w-3.5 h-3.5 text-slate-500 ml-0.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-slate-500 ml-0.5" />
+            )}
           </button>
         </div>
       </div>
+
+      {/* DATE NAVIGATION BAR (Screenshot 1) */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-2 sm:p-3 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={handlePrevDate}
+          className="p-2 sm:px-3 sm:py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold transition flex items-center space-x-1 active:scale-95"
+          title={isBn ? "পূর্ববর্তী দিন" : "Previous Day"}
+        >
+          <ChevronLeft className="w-5 h-5 text-slate-800" />
+        </button>
+
+        <div className="relative flex items-center justify-center">
+          <label className="cursor-pointer flex items-center space-x-2 px-3 sm:px-5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-900 font-bold text-xs sm:text-sm transition shadow-xs">
+            <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+            <span>{formatDisplayDateHeader(selectedDate, isBn)}</span>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+            />
+          </label>
+        </div>
+
+        <div className="flex items-center space-x-1.5">
+          {selectedDate !== getTodayDateString() && (
+            <button
+              type="button"
+              onClick={handleToday}
+              className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold transition border border-blue-200"
+            >
+              {isBn ? "আজ" : "Today"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleNextDate}
+            className="p-2 sm:px-3 sm:py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold transition flex items-center space-x-1 active:scale-95"
+            title={isBn ? "পরবর্তী দিন" : "Next Day"}
+          >
+            <ChevronRight className="w-5 h-5 text-slate-800" />
+          </button>
+        </div>
+      </div>
+
+      {/* HOLIDAY NOTIFICATION BANNER */}
+      {selectedDateClassification.isHoliday && (
+        <div className={`p-4 rounded-2xl border shadow-xs flex items-center space-x-3 animate-fadeIn ${
+          selectedDateClassification.type === 'weekly_holiday'
+            ? 'bg-blue-50/80 border-blue-200 text-blue-950'
+            : selectedDateClassification.type === 'special_holiday'
+              ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+              : 'bg-purple-50/80 border-purple-200 text-purple-950'
+        }`}>
+          <div className="w-9 h-9 rounded-xl bg-white shadow-xs flex items-center justify-center shrink-0">
+            <CalendarDays className="w-5 h-5 text-blue-600" />
+          </div>
+          <div>
+            <div className="flex items-center space-x-2">
+              <span className="font-bold text-xs sm:text-sm">{selectedDateClassification.titleBn}</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/80 border">
+                {isBn ? "মাদরাসা বন্ধ" : "Madrasa Closed"}
+              </span>
+            </div>
+            {selectedDateClassification.reasonBn && (
+              <p className="text-[11px] opacity-80 mt-0.5">{selectedDateClassification.reasonBn}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* COLLAPSIBLE MANAGEMENT SECTION (GPS Controls, Shift, Manual Entry, Timeline) */}
+      {managementAccordionOpen && (
+        <div className="space-y-5 bg-slate-50/80 p-4 sm:p-5 rounded-3xl border border-slate-200 animate-fadeIn">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <h3 className="font-bold text-xs sm:text-sm text-slate-800 flex items-center space-x-2">
+              <Settings className="w-4 h-4 text-blue-600" />
+              <span>{isBn ? "জিপিএস হাজিরা ও সেশন কন্ট্রোল" : "GPS Attendance Controls"}</span>
+            </h3>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowApplyLeaveModal(true)}
+                className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-xs"
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>{isBn ? "ছুটির আবেদন" : "Leave Form"}</span>
+              </button>
+
+              {isAdminOrSuperAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowGrantLeaveModal(true)}
+                    className="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-xs"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" />
+                    <span>{isBn ? "ছুটি প্রদান" : "Grant Leave"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowLeaveApprovalsModal(true)}
+                    className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-xs"
+                  >
+                    <FileCheck className="w-3.5 h-3.5" />
+                    <span>{isBn ? "ছুটির আবেদনসমূহ" : "Requests"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingSchedule(null);
+                      setShowScheduleModal(true);
+                    }}
+                    className="px-3 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-xs"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>{isBn ? "শিডিউল" : "Schedules"}</span>
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => requestLocation(true)}
+                disabled={locating}
+                className="p-1 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg border border-slate-300 transition"
+                title={isBn ? "জিপিএস রিফ্রেশ" : "Refresh GPS"}
+              >
+                <RotateCw className={`w-3.5 h-3.5 ${locating ? 'animate-spin text-blue-600' : ''}`} />
+              </button>
+            </div>
+          </div>
 
       {/* APPROVED LEAVE BANNER FOR TODAY (If teacher is on approved leave today) */}
       {todayApprovedLeave && (
@@ -1622,6 +1970,190 @@ export const TeacherAttendancePage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+        </div>
+      )}
+
+      {/* TEACHER ATTENDANCE CARDS LIST (Screenshot 1) */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+          <div className="flex items-center space-x-2">
+            <h3 className="font-bold text-sm sm:text-base text-slate-900 flex items-center space-x-2">
+              <CalendarDays className="w-4 h-4 text-blue-600 shrink-0" />
+              <span>{isBn ? "শিক্ষক হাজিরার তালিকা" : "Teacher Attendance Records"}</span>
+            </h3>
+            <span className="text-xs text-slate-500 font-semibold bg-slate-100 px-2 py-0.5 rounded-full">
+              {filteredTeachers.length} {isBn ? "জন" : "teachers"}
+            </span>
+          </div>
+
+          {isAdminOrSuperAdmin && (
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                placeholder={isBn ? "শিক্ষকের নাম বা আইডি দিয়ে খুঁজুন..." : "Search teacher name or ID..."}
+                value={teacherSearchTerm}
+                onChange={(e) => setTeacherSearchTerm(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-blue-500 font-medium"
+              />
+            </div>
+          )}
+        </div>
+
+        {filteredTeachers.length === 0 ? (
+          <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-400 space-y-2">
+            <CalendarDays className="w-8 h-8 text-slate-300 mx-auto" />
+            <p>{isBn ? "প্রদর্শনের জন্য কোনো শিক্ষক পাওয়া যায়নি।" : "No teachers found to display."}</p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {filteredTeachers.map((teacher) => {
+              // Teacher Attendance Events for selectedDate
+              const teacherDayEvents = selectedDateEvents.filter(e => e.teacherId === teacher.teacherId);
+              const checkIn = teacherDayEvents.find(e => e.eventType === 'check_in');
+              const checkOut = teacherDayEvents.find(e => e.eventType === 'check_out');
+
+              // Check approved leave covering this date
+              const approvedLeave = leaveApplications.find(
+                l => (l.teacherId === teacher.teacherId || l.teacherUid === teacher.userId) &&
+                     l.status === 'approved' &&
+                     selectedDate >= l.startDate && selectedDate <= l.endDate
+              );
+
+              // Calculate late minutes badge (Screenshot 1: "২ মিনিট দেরিতে এসেছেন")
+              let lateMinutesBadge = '';
+              if (checkIn && checkIn.status === 'late') {
+                const sched = schedules.find(s => s.id === checkIn.scheduleId);
+                if (sched && checkIn.time) {
+                  const schedMins = timeStringToMinutes(sched.startTime);
+                  const checkInMins = timeStringToMinutes(checkIn.time);
+                  const diff = checkInMins - schedMins;
+                  if (diff > 0) {
+                    lateMinutesBadge = isBn ? `${diff} মিনিট দেরিতে এসেছেন` : `${diff} min late`;
+                  }
+                }
+                if (!lateMinutesBadge) {
+                  lateMinutesBadge = isBn ? 'দেরিতে এসেছেন' : 'Late Arrival';
+                }
+              }
+
+              const isHoliday = selectedDateClassification.isHoliday;
+              const isMissedCheckout = checkIn && !checkOut;
+
+              return (
+                <div
+                  key={teacher.id}
+                  className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs hover:border-slate-300 transition space-y-2"
+                >
+                  {/* Top row: Name & Time interval (Screenshot 1) */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-sm sm:text-base text-slate-900 leading-snug break-words">
+                        {teacher.fullName}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 font-medium">
+                        {teacher.teacherId} • {teacher.designation || (isBn ? 'শিক্ষক' : 'Teacher')}
+                      </p>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      {isHoliday ? (
+                        <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200">
+                          {selectedDateClassification.titleBn}
+                        </span>
+                      ) : approvedLeave ? (
+                        <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200">
+                          {isBn ? 'অনুমোদিত ছুটি' : 'Approved Leave'}
+                        </span>
+                      ) : checkIn ? (
+                        <div className="text-xs sm:text-sm font-bold font-mono text-slate-900 flex items-center space-x-1.5 justify-end">
+                          <span>{formatTimeToBangla(checkIn.time)}</span>
+                          <span className="text-slate-400">➔</span>
+                          <span>{checkOut ? formatTimeToBangla(checkOut.time) : '—'}</span>
+                        </div>
+                      ) : (
+                        <span className="text-xs font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
+                          {isBn ? 'অনুপস্থিত' : 'Absent'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Badges row (Screenshot 1) */}
+                  {!isHoliday && !approvedLeave && checkIn && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+                      {/* Verification badge (Screenshot 1: "ফোনে যাচাই নেই" / "জিপিএস যাচাইকৃত") */}
+                      {checkIn.isWithinGeofence ? (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium text-[10px]">
+                          <CheckCircle className="w-3 h-3 text-emerald-600" />
+                          <span>{isBn ? "জিপিএস যাচাইকৃত" : "GPS Verified"}</span>
+                        </span>
+                      ) : checkIn.isManualEntry ? (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-medium text-[10px]">
+                          <Shield className="w-3 h-3 text-amber-600" />
+                          <span>{isBn ? "অ্যাডমিন এন্ট্রি" : "Manual Entry"}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-medium text-[10px]">
+                          <AlertCircle className="w-3 h-3 text-slate-500" />
+                          <span>{isBn ? "ফোনে যাচাই নেই" : "GPS Unverified"}</span>
+                        </span>
+                      )}
+
+                      {/* Checkout verification badge if checked out */}
+                      {checkOut && (
+                        checkOut.isAutoCheckout ? (
+                          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-medium text-[10px]">
+                            <RotateCw className="w-3 h-3 text-purple-600" />
+                            <span>{isBn ? "সিস্টেম অটো চেক-আউট" : "Auto Check-Out"}</span>
+                          </span>
+                        ) : checkOut.isWithinGeofence ? (
+                          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium text-[10px]">
+                            <CheckCircle className="w-3 h-3 text-emerald-600" />
+                            <span>{isBn ? "প্রস্থান জিপিএস যাচাইকৃত" : "Exit GPS Verified"}</span>
+                          </span>
+                        ) : null
+                      )}
+
+                      {/* Missed check-out / Still Open badge (Screenshot 1: "প্রস্থান দেননি") */}
+                      {isMissedCheckout && (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-300 font-bold text-[10px]">
+                          <Clock className="w-3 h-3 text-amber-600" />
+                          <span>{isBn ? "প্রস্থান দেননি" : "Missed Check-Out"}</span>
+                        </span>
+                      )}
+
+                      {/* Late badge (Screenshot 1: "২ মিনিট দেরিতে এসেছেন") */}
+                      {lateMinutesBadge && (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 font-medium text-[10px]">
+                          <Clock className="w-3 h-3 text-amber-700" />
+                          <span>{lateMinutesBadge}</span>
+                        </span>
+                      )}
+
+                      {/* Early leave badge */}
+                      {checkOut?.status === 'early_leave' && (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-orange-100 text-orange-900 border border-orange-300 font-medium text-[10px]">
+                          <LogOut className="w-3 h-3 text-orange-700" />
+                          <span>{isBn ? "আগে প্রস্থান" : "Early Leave"}</span>
+                        </span>
+                      )}
+
+                      {/* On time present */}
+                      {checkIn.status === 'present' && !isMissedCheckout && checkOut?.status !== 'early_leave' && (
+                        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-300 font-medium text-[10px]">
+                          <CheckCircle className="w-3 h-3 text-emerald-700" />
+                          <span>{isBn ? "সময়মতো উপস্থিতি" : "On Time"}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -2450,6 +2982,310 @@ export const TeacherAttendancePage: React.FC = () => {
                   <span>{isBn ? "সেটিংস চালু করেছি — এখন যাচাই করুন" : "Settings Enabled — Verify Now"}</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 6: ATTENDANCE REPORT FILTER MODAL (Screenshot 2)                    */}
+      {/* ========================================================================= */}
+      {showReportModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-sm sm:max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden my-auto animate-scaleUp">
+            <div className="p-5 sm:p-6 space-y-5">
+              <h3 className="font-bold text-base sm:text-lg text-slate-900 text-center">
+                {isBn ? "শিক্ষকের হাজিরার রিপোর্ট" : "Teacher Attendance Report"}
+              </h3>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isBn ? "শুরু" : "Start Date"}
+                  </label>
+                  <input
+                    type="date"
+                    value={reportStartDate}
+                    onChange={(e) => setReportStartDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {isBn ? "শেষ" : "End Date"}
+                  </label>
+                  <input
+                    type="date"
+                    value={reportEndDate}
+                    onChange={(e) => setReportEndDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  {isBn ? "তালিকা সাজান" : "Sort List By"}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportSortBy('designation')}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold transition border ${
+                      reportSortBy === 'designation'
+                        ? 'border-yellow-400 bg-yellow-50/60 text-slate-900 ring-1 ring-yellow-400'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {reportSortBy === 'designation' && '✓ '}
+                    {isBn ? "পদবী অনুযায়ী" : "By Designation"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setReportSortBy('id')}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold transition border ${
+                      reportSortBy === 'id'
+                        ? 'border-yellow-400 bg-yellow-50/60 text-slate-900 ring-1 ring-yellow-400'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {reportSortBy === 'id' && '✓ '}
+                    {isBn ? "আইডি নম্বর অনুযায়ী" : "By Teacher ID"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2">
+                <button
+                  type="button"
+                  onClick={handleGenerateReport}
+                  disabled={generatingReport}
+                  className="w-full py-3 bg-slate-950 hover:bg-black text-white rounded-2xl text-xs sm:text-sm font-bold shadow-md transition disabled:opacity-50 flex items-center justify-center space-x-1.5"
+                >
+                  {generatingReport ? (
+                    <>
+                      <RotateCw className="w-4 h-4 animate-spin text-amber-400" />
+                      <span>{isBn ? "রিপোর্ট তৈরি হচ্ছে..." : "Generating Report..."}</span>
+                    </>
+                  ) : (
+                    <span>{isBn ? "রিপোর্ট দেখুন" : "View Report"}</span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(false)}
+                  className="w-full py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-2xl text-xs font-bold transition"
+                >
+                  {isBn ? "বন্ধ করুন" : "Close"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 7: GENERATED ATTENDANCE REPORT VIEW & PRINT MODAL                   */}
+      {/* ========================================================================= */}
+      {showReportResultModal && generatedReport && (
+        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 my-auto animate-scaleUp print:m-0 print:p-0 print:border-none print:shadow-none print:max-h-none print:overflow-visible">
+            
+            {/* Modal Header & Actions (hidden during print) */}
+            <div className="p-4 sm:p-5 bg-slate-900 text-white flex items-center justify-between gap-3 sticky top-0 z-10 print:hidden">
+              <div className="flex items-center space-x-2 min-w-0">
+                <Printer className="w-5 h-5 text-amber-400 shrink-0" />
+                <h3 className="font-bold text-sm sm:text-base break-words">
+                  {isBn ? "শিক্ষক হাজিরা ও ছুটি বিবরণী প্রতিবেদন" : "Faculty Attendance & Leave Report"}
+                </h3>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => handleExportExcel(generatedReport)}
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center space-x-1 shadow-sm transition"
+                  title="Excel Export"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{isBn ? "এক্সেল ডাউনলোড" : "Export Excel"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-bold flex items-center space-x-1 shadow-sm transition"
+                  title="Print A4"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{isBn ? "প্রিন্ট করুন" : "Print A4"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowReportResultModal(false)}
+                  className="text-white/80 hover:text-white text-lg font-bold p-1 ml-2"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Content Area */}
+            <div className="p-4 sm:p-8 space-y-6 text-slate-800 print:p-4 print:space-y-4">
+              
+              {/* Institution Header (Official letterhead) */}
+              <div className="text-center border-b-2 border-slate-900 pb-4 space-y-1">
+                <h1 className="text-lg sm:text-2xl font-black text-slate-950">
+                  জামিয়া মাদীনাতুন নূর ইসলামিয়া মাদরাসা
+                </h1>
+                <h2 className="text-xs sm:text-sm font-bold text-slate-600 uppercase tracking-wider">
+                  Jamia Madinatun Nur Islamia Madrasha
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {settings.address || "মাদরাসা ক্যাম্পাস"} • ফোন: {settings.phone || "০১৭১..."}
+                </p>
+                <div className="pt-2">
+                  <span className="inline-block px-4 py-1 rounded-full bg-slate-100 text-slate-900 font-bold text-xs sm:text-sm border border-slate-300">
+                    {isBn ? "শিক্ষক হাজিরা ও প্রাতিষ্ঠানিক ছুটি প্রতিবেদন" : "Teacher Attendance & Holiday Report"}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-500 pt-1 flex flex-wrap items-center justify-center gap-x-4">
+                  <span>
+                    <b>{isBn ? "তারিখ পরিসীমা:" : "Period:"}</b> {generatedReport.startDate} {isBn ? "থেকে" : "to"} {generatedReport.endDate}
+                  </span>
+                  <span>
+                    <b>{isBn ? "প্রতিবেদন তৈরির সময়:" : "Generated At:"}</b> {new Date().toLocaleString(isBn ? 'bn-BD' : 'en-US')}
+                  </span>
+                </div>
+              </div>
+
+              {/* Summary Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print:grid-cols-4">
+                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                  <span className="block text-[11px] text-slate-500 font-bold">
+                    {isBn ? "মোট কর্মদিবস" : "Working Days"}
+                  </span>
+                  <span className="text-base sm:text-xl font-black text-slate-900">
+                    {generatedReport.totalWorkingDays} {isBn ? "দিন" : "days"}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 text-center">
+                  <span className="block text-[11px] text-amber-800 font-bold">
+                    {isBn ? "মাদরাসা বন্ধ (ছুটি)" : "Madrasa Closed"}
+                  </span>
+                  <span className="text-base sm:text-xl font-black text-amber-900">
+                    {generatedReport.totalClosedDays} {isBn ? "দিন" : "days"}
+                  </span>
+                  <span className="block text-[9px] text-amber-700 mt-0.5">
+                    (সাপ্তাহিক: {generatedReport.totalWeeklyHolidays}, বিশেষ: {generatedReport.totalSpecialHolidays}, অটো: {generatedReport.totalAutoHolidays})
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-center">
+                  <span className="block text-[11px] text-emerald-800 font-bold">
+                    {isBn ? "সামগ্রিক উপস্থিতি হার" : "Attendance Rate"}
+                  </span>
+                  <span className="text-base sm:text-xl font-black text-emerald-900">
+                    {generatedReport.overallAttendancePercentage}%
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200 text-center">
+                  <span className="block text-[11px] text-rose-800 font-bold">
+                    {isBn ? "সামগ্রিক অনুপস্থিতি হার" : "Absence Rate"}
+                  </span>
+                  <span className="text-base sm:text-xl font-black text-rose-900">
+                    {generatedReport.overallAbsencePercentage}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Holiday Details Breakdown Banner */}
+              {generatedReport.holidayDetails.length > 0 && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
+                  <span className="font-bold text-slate-900 block">
+                    {isBn ? "মাদরাসা বন্ধের কারণ ও তারিখসমূহ:" : "Holiday Reasons & Dates Breakdown:"}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    {generatedReport.holidayDetails.slice(0, 15).map((h, i) => (
+                      <span key={i} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-800">
+                        <b>{h.date}:</b> {h.title}
+                      </span>
+                    ))}
+                    {generatedReport.holidayDetails.length > 15 && (
+                      <span className="text-slate-400 italic">+{generatedReport.holidayDetails.length - 15} more</span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Teachers Attendance Summary Table */}
+              <div className="overflow-x-auto print:overflow-visible">
+                <table className="w-full text-left text-xs border border-slate-300">
+                  <thead className="bg-slate-100 text-slate-900 font-bold border-b border-slate-300">
+                    <tr>
+                      <th className="py-2 px-2 border-r border-slate-300 text-center w-8">#</th>
+                      <th className="py-2 px-2.5 border-r border-slate-300">{isBn ? "শিক্ষকের নাম" : "Teacher Name"}</th>
+                      <th className="py-2 px-2 border-r border-slate-300">{isBn ? "আইডি" : "ID"}</th>
+                      <th className="py-2 px-2.5 border-r border-slate-300">{isBn ? "পদবী" : "Designation"}</th>
+                      <th className="py-2 px-2 text-center border-r border-slate-300">{isBn ? "উপস্থিত" : "Present"}</th>
+                      <th className="py-2 px-2 text-center border-r border-slate-300 text-amber-800">{isBn ? "দেরি" : "Late"}</th>
+                      <th className="py-2 px-2 text-center border-r border-slate-300 text-orange-800">{isBn ? "আগে প্রস্থান" : "Early"}</th>
+                      <th className="py-2 px-2 text-center border-r border-slate-300 text-purple-800">{isBn ? "মিসড আউট" : "Missed"}</th>
+                      <th className="py-2 px-2 text-center border-r border-slate-300 text-rose-800">{isBn ? "অনুপস্থিত" : "Absent"}</th>
+                      <th className="py-2 px-2 text-center border-r border-slate-300 text-blue-800">{isBn ? "ছুটি" : "Leave"}</th>
+                      <th className="py-2 px-2 text-center border-r border-slate-300 bg-emerald-50 text-emerald-900 font-black">{isBn ? "হাজিরা %" : "Att %"}</th>
+                      <th className="py-2 px-2 text-center bg-rose-50 text-rose-900 font-black">{isBn ? "অনুপস্থিতি %" : "Abs %"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {generatedReport.teachersStats.map((ts, idx) => (
+                      <tr key={ts.teacherId} className="hover:bg-slate-50/70 transition">
+                        <td className="py-2 px-2 text-center border-r border-slate-200 text-slate-400 font-mono">{idx + 1}</td>
+                        <td className="py-2 px-2.5 border-r border-slate-200 font-bold text-slate-900">{ts.teacherName}</td>
+                        <td className="py-2 px-2 border-r border-slate-200 font-mono text-slate-700">{ts.teacherId}</td>
+                        <td className="py-2 px-2.5 border-r border-slate-200 text-slate-600">{ts.designation}</td>
+                        <td className="py-2 px-2 text-center border-r border-slate-200 font-bold text-emerald-700">{ts.totalPresentDays}</td>
+                        <td className="py-2 px-2 text-center border-r border-slate-200 text-amber-700">{ts.lateCount}</td>
+                        <td className="py-2 px-2 text-center border-r border-slate-200 text-orange-700">{ts.earlyLeaveCount}</td>
+                        <td className="py-2 px-2 text-center border-r border-slate-200 text-purple-700">{ts.missedCheckoutCount}</td>
+                        <td className="py-2 px-2 text-center border-r border-slate-200 font-bold text-rose-700">{ts.totalAbsentDays}</td>
+                        <td className="py-2 px-2 text-center border-r border-slate-200 text-blue-700">{ts.totalLeaveDays}</td>
+                        <td className="py-2 px-2 text-center border-r border-slate-200 font-bold font-mono bg-emerald-50/50 text-emerald-800">
+                          {ts.attendancePercentage}%
+                        </td>
+                        <td className="py-2 px-2 text-center font-bold font-mono bg-rose-50/50 text-rose-800">
+                          {ts.absencePercentage}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Official Signature Area (for print and records) */}
+              <div className="pt-12 grid grid-cols-2 gap-8 text-center text-xs">
+                <div>
+                  <div className="border-t border-slate-800 pt-1 w-48 mx-auto font-bold text-slate-900">
+                    {isBn ? "প্রস্তুতকারীর স্বাক্ষর" : "Prepared By"}
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-0.5">{isBn ? "অফিস সহকারী / হিসাবরক্ষক" : "Office Assistant"}</p>
+                </div>
+
+                <div>
+                  <div className="border-t border-slate-800 pt-1 w-48 mx-auto font-bold text-slate-900">
+                    {settings.authorizedSignatoryName || (isBn ? "মুহতামিম / প্রধান শিক্ষক" : "Principal")}
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-0.5">
+                    {settings.authorizedSignatoryTitle || (isBn ? "মুহতামিম / অনুমোদিত অ্যাডমিন" : "Principal / Admin")}
+                  </p>
+                </div>
+              </div>
+
             </div>
           </div>
         </div>

@@ -22,13 +22,20 @@ import {
   RotateCcw,
   ShieldCheck,
   Eye,
-  FileCheck2
+  FileCheck2,
+  CalendarDays,
+  Calendar,
+  X,
+  History,
+  AlertCircle
 } from 'lucide-react';
+import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, orderBy } from 'firebase/firestore';
+import { db } from '../config/firebase';
 import { GpsMapPicker } from '../components/GpsMapPicker';
 import { SignaturePad } from '../components/SignaturePad';
 import { AuthoritySignatureBlock } from '../components/AuthoritySignatureBlock';
 import { formatNumber, formatBDT } from '../utils/formatters';
-import { MadrasaClass, Section, FeePricingMethod } from '../types';
+import { MadrasaClass, Section, FeePricingMethod, SpecialHoliday, AutoHolidayRecord } from '../types';
 import { 
   fetchClasses, 
   fetchSections, 
@@ -46,7 +53,36 @@ export const SettingsPage: React.FC = () => {
   const { currentUser, role } = useAuth();
   const isBn = language === 'bn';
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'fees' | 'classes' | 'signatory'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'fees' | 'classes' | 'signatory' | 'holidays'>('profile');
+
+  // Weekly Holiday & Auto-Holiday Cutoff Settings
+  const [selectedWeeklyHoliday, setSelectedWeeklyHoliday] = useState<string>(
+    settings.weeklyHolidays?.[0] || 'Friday'
+  );
+  const [attendanceCutoffTime, setAttendanceCutoffTime] = useState<string>(
+    settings.attendanceCutoffTime || '12:00'
+  );
+  const [savingWeeklyHoliday, setSavingWeeklyHoliday] = useState(false);
+
+  // Special Holiday Management
+  const [specialHolidays, setSpecialHolidays] = useState<SpecialHoliday[]>([]);
+  const [loadingHolidays, setLoadingHolidays] = useState(false);
+  const [showHolidayModal, setShowHolidayModal] = useState(false);
+  const [editingHoliday, setEditingHoliday] = useState<SpecialHoliday | null>(null);
+  const [holidayForm, setHolidayForm] = useState({
+    name: '',
+    startDate: '',
+    endDate: '',
+    reason: 'ঈদ',
+    description: ''
+  });
+  const [savingHoliday, setSavingHoliday] = useState(false);
+
+  // Auto Holidays Management & Overrides
+  const [autoHolidays, setAutoHolidays] = useState<AutoHolidayRecord[]>([]);
+  const [selectedAutoHolidayForOverride, setSelectedAutoHolidayForOverride] = useState<AutoHolidayRecord | null>(null);
+  const [overrideReason, setOverrideReason] = useState('');
+  const [submittingOverride, setSubmittingOverride] = useState(false);
 
   // Signatory State (Requirement: Muhtamim / Head Accountant Signature)
   const [signatoryName, setSignatoryName] = useState(settings.authorizedSignatoryName || 'মাওলানা তামিম নূর');
@@ -127,9 +163,183 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
+  const loadHolidays = async () => {
+    setLoadingHolidays(true);
+    try {
+      const sSnap = await getDocs(query(collection(db, 'special_holidays'), orderBy('startDate', 'desc')));
+      const sList: SpecialHoliday[] = [];
+      sSnap.forEach(d => sList.push({ id: d.id, ...d.data() } as SpecialHoliday));
+      setSpecialHolidays(sList);
+
+      const aSnap = await getDocs(query(collection(db, 'auto_holidays'), orderBy('date', 'desc')));
+      const aList: AutoHolidayRecord[] = [];
+      aSnap.forEach(d => aList.push({ id: d.id, ...d.data() } as AutoHolidayRecord));
+      setAutoHolidays(aList);
+    } catch (err) {
+      console.warn("Could not load holidays:", err);
+    } finally {
+      setLoadingHolidays(false);
+    }
+  };
+
   useEffect(() => {
     loadClassesAndSections();
+    loadHolidays();
   }, []);
+
+  const handleSaveWeeklyHoliday = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingWeeklyHoliday(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await updateSettings({
+        weeklyHolidays: [selectedWeeklyHoliday],
+        attendanceCutoffTime
+      });
+      await logAudit({
+        action: 'Updated Weekly Holiday Settings',
+        module: 'Institution Settings',
+        performedBy: currentUser?.displayName || 'Admin',
+        performedByRole: role || 'admin',
+        performedByUid: currentUser?.uid,
+        details: `সাপ্তাহিক ছুটি: ${selectedWeeklyHoliday}, কাট-অফ সময়: ${attendanceCutoffTime}`
+      });
+      setSuccessMsg(isBn ? 'সাপ্তাহিক ছুটি ও কাট-অফ সেটিংস সংরক্ষিত হয়েছে।' : 'Weekly holiday settings saved.');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'সেটিংস সংরক্ষণে ব্যর্থ হয়েছে');
+    } finally {
+      setSavingWeeklyHoliday(false);
+    }
+  };
+
+  const handleOpenAddHoliday = () => {
+    setEditingHoliday(null);
+    setHolidayForm({
+      name: '',
+      startDate: new Date().toISOString().split('T')[0],
+      endDate: new Date().toISOString().split('T')[0],
+      reason: 'ঈদ',
+      description: ''
+    });
+    setShowHolidayModal(true);
+  };
+
+  const handleOpenEditHoliday = (h: SpecialHoliday) => {
+    setEditingHoliday(h);
+    setHolidayForm({
+      name: h.name,
+      startDate: h.startDate,
+      endDate: h.endDate,
+      reason: h.reason,
+      description: h.description || ''
+    });
+    setShowHolidayModal(true);
+  };
+
+  const handleSaveSpecialHoliday = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!holidayForm.name.trim() || !holidayForm.startDate || !holidayForm.endDate) {
+      alert(isBn ? 'অনুগ্রহ করে ছুটির নাম এবং তারিখ নির্ধারণ করুন।' : 'Please enter holiday name and dates.');
+      return;
+    }
+    if (holidayForm.startDate > holidayForm.endDate) {
+      alert(isBn ? 'শুরুর তারিখ অবশ্যই শেষের তারিখের আগে বা সমান হতে হবে।' : 'Start date must be before or equal to end date.');
+      return;
+    }
+
+    setSavingHoliday(true);
+    try {
+      if (editingHoliday) {
+        await updateDoc(doc(db, 'special_holidays', editingHoliday.id), {
+          ...holidayForm,
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser?.displayName || 'Admin'
+        });
+        await logAudit({
+          action: 'Special Holiday Updated',
+          module: 'Holiday Management',
+          performedBy: currentUser?.displayName || 'Admin',
+          performedByRole: role || 'admin',
+          performedByUid: currentUser?.uid,
+          details: `${holidayForm.name} (${holidayForm.startDate} to ${holidayForm.endDate})`
+        });
+      } else {
+        await addDoc(collection(db, 'special_holidays'), {
+          ...holidayForm,
+          createdAt: new Date().toISOString(),
+          createdBy: currentUser?.displayName || 'Admin'
+        });
+        await logAudit({
+          action: 'Special Holiday Created',
+          module: 'Holiday Management',
+          performedBy: currentUser?.displayName || 'Admin',
+          performedByRole: role || 'admin',
+          performedByUid: currentUser?.uid,
+          details: `${holidayForm.name} (${holidayForm.startDate} to ${holidayForm.endDate})`
+        });
+      }
+      setShowHolidayModal(false);
+      await loadHolidays();
+    } catch (err: any) {
+      alert(isBn ? 'ছুটি সংরক্ষণে ত্রুটি: ' + err.message : 'Failed to save holiday: ' + err.message);
+    } finally {
+      setSavingHoliday(false);
+    }
+  };
+
+  const handleDeleteSpecialHoliday = async (id: string, name: string) => {
+    if (!window.confirm(isBn ? `'${name}' ছুটিটি কি আপনি মুছে ফেলতে চান?` : `Are you sure you want to delete '${name}'?`)) {
+      return;
+    }
+    try {
+      await deleteDoc(doc(db, 'special_holidays', id));
+      await logAudit({
+        action: 'Special Holiday Deleted',
+        module: 'Holiday Management',
+        performedBy: currentUser?.displayName || 'Admin',
+        performedByRole: role || 'admin',
+        performedByUid: currentUser?.uid,
+        details: `Deleted holiday: ${name}`
+      });
+      await loadHolidays();
+    } catch (err: any) {
+      alert(isBn ? 'মুছে ফেলতে ব্যর্থ: ' + err.message : 'Delete failed: ' + err.message);
+    }
+  };
+
+  const handleOverrideAutoHoliday = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAutoHolidayForOverride || !overrideReason.trim()) {
+      alert(isBn ? 'অনুগ্রহ করে সংশোধনের কারণ লিখুন।' : 'Please enter override reason.');
+      return;
+    }
+    setSubmittingOverride(true);
+    try {
+      await updateDoc(doc(db, 'auto_holidays', selectedAutoHolidayForOverride.id), {
+        status: 'overridden',
+        overriddenBy: currentUser?.uid || '',
+        overriddenByName: currentUser?.displayName || 'Admin',
+        overriddenAt: new Date().toISOString(),
+        overrideReason: overrideReason.trim()
+      });
+      await logAudit({
+        action: 'Auto Holiday Overridden',
+        module: 'Holiday Management',
+        performedBy: currentUser?.displayName || 'Admin',
+        performedByRole: role || 'admin',
+        performedByUid: currentUser?.uid,
+        details: `Date: ${selectedAutoHolidayForOverride.date}, Reason: ${overrideReason.trim()}`
+      });
+      setSelectedAutoHolidayForOverride(null);
+      setOverrideReason('');
+      await loadHolidays();
+    } catch (err: any) {
+      alert(isBn ? 'সংশোধনে ত্রুটি: ' + err.message : 'Override failed: ' + err.message);
+    } finally {
+      setSubmittingOverride(false);
+    }
+  };
 
   useEffect(() => {
     setSignatoryName(settings.authorizedSignatoryName || 'মাওলানা তামিম নূর');
@@ -426,6 +636,18 @@ export const SettingsPage: React.FC = () => {
         >
           <PenTool className="w-4 h-4 shrink-0" />
           <span>{isBn ? 'মুহতামিমের স্বাক্ষর ও সিল' : 'Authority Signature & Seal'}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('holidays')}
+          className={`px-3 sm:px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+            activeTab === 'holidays'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <CalendarDays className="w-4 h-4 shrink-0" />
+          <span>{isBn ? 'ছুটি ও ক্যালেন্ডার পলিসি' : 'Holidays & Calendar'}</span>
         </button>
       </div>
 
@@ -1479,6 +1701,428 @@ export const SettingsPage: React.FC = () => {
 
           </div>
         </form>
+      )}
+
+      {/* TAB 5: Holidays & Calendar Management */}
+      {activeTab === 'holidays' && (
+        <div className="space-y-6">
+          {/* Section 1: Weekly Holiday & Auto-Holiday Cutoff Settings */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+                  <CalendarDays className="w-4 h-4 text-blue-600" />
+                  <span>{isBn ? 'সাপ্তাহিক ছুটি ও কাট-অফ সময় সেটিংস' : 'Weekly Holiday & Cutoff Policy'}</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {isBn 
+                    ? 'মাদরাসার সাপ্তাহিক ছুটির দিন নির্ধারণ করুন। এই দিনে কোনো শিক্ষকের অনুপস্থিতি বা অ্যাবসেন্ট গণনা করা হবে না।' 
+                    : 'Set institutional weekly holiday. Attendance calculations will exclude this day from absences.'}
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveWeeklyHoliday} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    {isBn ? 'সাপ্তাহিক ছুটির দিন নির্বাচন করুন' : 'Select Weekly Holiday'}
+                  </label>
+                  <select
+                    value={selectedWeeklyHoliday}
+                    onChange={(e) => setSelectedWeeklyHoliday(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 font-bold text-slate-800"
+                  >
+                    <option value="Friday">{isBn ? 'শুক্রবার (Friday) - ডিফল্ট' : 'Friday (Default)'}</option>
+                    <option value="Thursday">{isBn ? 'বৃহস্পতিবার (Thursday)' : 'Thursday'}</option>
+                    <option value="Saturday">{isBn ? 'শনিবার (Saturday)' : 'Saturday'}</option>
+                    <option value="Sunday">{isBn ? 'রবিবার (Sunday)' : 'Sunday'}</option>
+                    <option value="Monday">{isBn ? 'সোমবার (Monday)' : 'Monday'}</option>
+                    <option value="Tuesday">{isBn ? 'মঙ্গলবার (Tuesday)' : 'Tuesday'}</option>
+                    <option value="Wednesday">{isBn ? 'বুধবার (Wednesday)' : 'Wednesday'}</option>
+                  </select>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {isBn 
+                      ? 'প্রতি সপ্তাহে নির্বাচিত এই বারটি স্বয়ংক্রিয়ভাবে সাপ্তাহিক ছুটি হিসেবে বিবেচিত হবে।' 
+                      : 'The selected day will automatically be treated as weekly holiday every week.'}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center space-x-1">
+                    <Clock className="w-3.5 h-3.5 text-blue-600" />
+                    <span>{isBn ? 'অটো-হলিডে মূল্যায়ন কাট-অফ সময় (Cutoff Time)' : 'Auto Holiday Cutoff Time'}</span>
+                  </label>
+                  <input
+                    type="time"
+                    value={attendanceCutoffTime}
+                    onChange={(e) => setAttendanceCutoffTime(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50 font-bold font-mono text-slate-800"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {isBn 
+                      ? 'যদি এই সময়ের মধ্যে কোনো শিক্ষকই চেক-ইন না করেন, তবে দিনটি স্বয়ংক্রিয়ভাবে "অটো ছুটি" হিসেবে চিহ্নিত হবে।' 
+                      : 'If zero teachers check in by this time, the day will be classified as Auto Holiday.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={savingWeeklyHoliday}
+                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-sm transition disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingWeeklyHoliday ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'সাপ্তাহিক ছুটি নিশ্চিত করুন' : 'Save Weekly Holiday')}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Section 2: Special Holiday Management */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+                  <Calendar className="w-4 h-4 text-emerald-600" />
+                  <span>{isBn ? 'বিশেষ ছুটি ব্যবস্থাপনা (Special Holidays)' : 'Special Holidays Management'}</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {isBn 
+                    ? 'ঈদ, পরীক্ষা, সরকারি ছুটি বা মাদরাসার জরুরি বন্ধ ঘোষণা করুন। এসব দিনে কোনো শিক্ষক অনুপস্থিত থাকবেন না।' 
+                    : 'Manage Eid, Exam, Government, and Emergency institutional holidays.'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleOpenAddHoliday}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-sm transition self-start sm:self-auto"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>{isBn ? 'নতুন বিশেষ ছুটি ঘোষণা' : 'Add Special Holiday'}</span>
+              </button>
+            </div>
+
+            {loadingHolidays ? (
+              <div className="py-8 text-center text-slate-400 text-xs">
+                {isBn ? 'ছুটির তালিকা লোড হচ্ছে...' : 'Loading holidays...'}
+              </div>
+            ) : specialHolidays.length === 0 ? (
+              <div className="py-8 text-center text-slate-400 text-xs border border-dashed rounded-xl p-4">
+                {isBn ? 'এখনও কোনো বিশেষ ছুটি যুক্ত করা হয়নি।' : 'No special holidays configured yet.'}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th className="py-2.5 px-3">#</th>
+                      <th className="py-2.5 px-3">{isBn ? 'ছুটির নাম' : 'Holiday Name'}</th>
+                      <th className="py-2.5 px-3">{isBn ? 'সময়কাল' : 'Date Range'}</th>
+                      <th className="py-2.5 px-3">{isBn ? 'কারণ' : 'Reason'}</th>
+                      <th className="py-2.5 px-3">{isBn ? 'বিবরণ' : 'Description'}</th>
+                      <th className="py-2.5 px-3 text-right">{isBn ? 'অ্যাকশন' : 'Action'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {specialHolidays.map((h, idx) => (
+                      <tr key={h.id} className="hover:bg-slate-50/70 transition">
+                        <td className="py-2.5 px-3 text-slate-400">{idx + 1}</td>
+                        <td className="py-2.5 px-3 font-bold text-slate-900">{h.name}</td>
+                        <td className="py-2.5 px-3 font-mono font-semibold text-slate-700">
+                          {h.startDate} {isBn ? 'থেকে' : 'to'} {h.endDate}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold text-[10px] border border-blue-200">
+                            {h.reason}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-500 max-w-xs truncate" title={h.description || ''}>
+                          {h.description || '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditHoliday(h)}
+                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                            title={isBn ? 'সম্পাদনা' : 'Edit'}
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSpecialHoliday(h.id, h.name)}
+                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                            title={isBn ? 'মুছে ফেলুন' : 'Delete'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Section 3: Auto Holidays Log & Admin Review */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+                  <History className="w-4 h-4 text-purple-600" />
+                  <span>{isBn ? 'স্বয়ংক্রিয় ছুটির ইতিহাস ও অ্যাডমিন রিভিউ (Auto Holiday History)' : 'Auto Holiday History & Review'}</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {isBn 
+                    ? 'কোনো কার্যদিবসে সব শিক্ষক অনুপস্থিত থাকলে তা অটো ছুটি হয়। ভুলবশত কোনো দিন অটো ছুটি হলে অ্যাডমিন তা সংশোধন করতে পারবেন।' 
+                    : 'System auto-classified holiday log when 0 teachers submitted attendance. Admin can review and override.'}
+                </p>
+              </div>
+            </div>
+
+            {autoHolidays.length === 0 ? (
+              <div className="py-6 text-center text-slate-400 text-xs border border-dashed rounded-xl p-4">
+                {isBn ? 'এখনও কোনো অটো ছুটির ইতিহাস রেকর্ড নেই।' : 'No auto holidays recorded.'}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th className="py-2.5 px-3">#</th>
+                      <th className="py-2.5 px-3">{isBn ? 'তারিখ' : 'Date'}</th>
+                      <th className="py-2.5 px-3">{isBn ? 'কারণ' : 'Reason'}</th>
+                      <th className="py-2.5 px-3">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
+                      <th className="py-2.5 px-3">{isBn ? 'সংশোধনের বিবরণ' : 'Override Info'}</th>
+                      <th className="py-2.5 px-3 text-right">{isBn ? 'অ্যাকশন' : 'Action'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {autoHolidays.map((a, idx) => (
+                      <tr key={a.id} className="hover:bg-slate-50/70 transition">
+                        <td className="py-2.5 px-3 text-slate-400">{idx + 1}</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-slate-800">{a.date}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{a.reason}</td>
+                        <td className="py-2.5 px-3">
+                          <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                            a.status === 'confirmed' 
+                              ? 'bg-purple-100 text-purple-800 border border-purple-200' 
+                              : 'bg-slate-100 text-slate-600 line-through'
+                          }`}>
+                            {a.status === 'confirmed' ? (isBn ? 'কার্যকর অটো ছুটি' : 'Confirmed Auto') : (isBn ? 'সংশোধিত / বাতিল' : 'Overridden')}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-[11px] text-slate-500">
+                          {a.status === 'overridden' ? (
+                            <span>
+                              {a.overrideReason} ({a.overriddenByName || 'Admin'}, {new Date(a.overriddenAt || '').toLocaleDateString()})
+                            </span>
+                          ) : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          {a.status === 'confirmed' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedAutoHolidayForOverride(a);
+                                setOverrideReason('');
+                              }}
+                              className="px-2.5 py-1 text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg border border-amber-200 transition"
+                            >
+                              {isBn ? 'সংশোধন করুন' : 'Override'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ADD / EDIT SPECIAL HOLIDAY */}
+      {showHolidayModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden my-auto animate-scaleUp">
+            <div className="p-4 sm:p-5 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center space-x-2 min-w-0">
+                <CalendarDays className="w-5 h-5 text-emerald-200 shrink-0" />
+                <h3 className="font-bold text-sm sm:text-base break-words">
+                  {editingHoliday 
+                    ? (isBn ? 'বিশেষ ছুটি সম্পাদনা' : 'Edit Special Holiday') 
+                    : (isBn ? 'নতুন বিশেষ ছুটি ঘোষণা' : 'Add Special Holiday')}
+                </h3>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setShowHolidayModal(false)}
+                className="text-white/80 hover:text-white text-lg font-bold p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSpecialHoliday} className="p-4 sm:p-6 space-y-4 text-xs">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {isBn ? 'ছুটির নাম *' : 'Holiday Name *'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder={isBn ? 'যেমন: ঈদুল ফিতরের ছুটি, পরীক্ষার ছুটি' : 'e.g., Eid-ul-Fitr Holiday'}
+                  value={holidayForm.name}
+                  onChange={(e) => setHolidayForm({ ...holidayForm, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-slate-50 font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {isBn ? 'শুরুর তারিখ *' : 'Start Date *'}
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={holidayForm.startDate}
+                    onChange={(e) => setHolidayForm({ ...holidayForm, startDate: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-slate-50 font-semibold font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {isBn ? 'শেষের তারিখ *' : 'End Date *'}
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={holidayForm.endDate}
+                    onChange={(e) => setHolidayForm({ ...holidayForm, endDate: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-slate-50 font-semibold font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {isBn ? 'ছুটির ধরণ / কারণ *' : 'Holiday Reason / Category *'}
+                </label>
+                <select
+                  value={holidayForm.reason}
+                  onChange={(e) => setHolidayForm({ ...holidayForm, reason: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-slate-50 font-semibold"
+                >
+                  <option value="ঈদ">{isBn ? 'ঈদ ও ধর্মীয় উৎসব' : 'Eid & Religious Festival'}</option>
+                  <option value="পরীক্ষা">{isBn ? 'পরীক্ষার ছুটি' : 'Examination Holiday'}</option>
+                  <option value="সরকারি ছুটি">{isBn ? 'সরকারি ছুটি' : 'Government Holiday'}</option>
+                  <option value="রমজান">{isBn ? 'পবিত্র রমজানুল মোবারক' : 'Ramadan Holiday'}</option>
+                  <option value="জরুরি বন্ধ">{isBn ? 'জরুরি মাদরাসা বন্ধ' : 'Emergency Madrasa Closure'}</option>
+                  <option value="অন্যান্য">{isBn ? 'অন্যান্য প্রাতিষ্ঠানিক ছুটি' : 'Other Institutional Holiday'}</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {isBn ? 'অতিরিক্ত বিবরণ (ঐচ্ছিক)' : 'Additional Description (Optional)'}
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder={isBn ? 'বিস্তারিত কোনো নির্দেশ বা বিবরণ লিখুন...' : 'Write additional description...'}
+                  value={holidayForm.description}
+                  onChange={(e) => setHolidayForm({ ...holidayForm, description: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-slate-50 font-semibold"
+                />
+              </div>
+
+              <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowHolidayModal(false)}
+                  className="px-4 py-2 border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 transition"
+                >
+                  {isBn ? 'বাতিল' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingHoliday}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold transition disabled:opacity-50"
+                >
+                  {savingHoliday ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'সংরক্ষণ করুন' : 'Save Holiday')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: OVERRIDE AUTO HOLIDAY */}
+      {selectedAutoHolidayForOverride && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden my-auto animate-scaleUp">
+            <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-600 to-orange-700 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center space-x-2 min-w-0">
+                <AlertCircle className="w-5 h-5 text-amber-200 shrink-0" />
+                <h3 className="font-bold text-sm sm:text-base break-words">
+                  {isBn ? 'অটো ছুটি সংশোধন ও বাতিল' : 'Override Auto Holiday'}
+                </h3>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setSelectedAutoHolidayForOverride(null)}
+                className="text-white/80 hover:text-white text-lg font-bold p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleOverrideAutoHoliday} className="p-4 sm:p-6 space-y-4 text-xs">
+              <p className="text-slate-600 leading-relaxed">
+                {isBn 
+                  ? `আপনি কি ${selectedAutoHolidayForOverride.date} তারিখের অটো ছুটি সংশোধন করতে চান? সংশোধনের কারণ অবশ্যই উল্লেখ করতে হবে।` 
+                  : `Are you sure you want to override the Auto Holiday on ${selectedAutoHolidayForOverride.date}? Please provide a reason.`}
+              </p>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {isBn ? 'সংশোধনের কারণ *' : 'Reason for Override *'}
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  placeholder={isBn ? 'যেমন: সেদিন মাদরাসা খোলা ছিল, বিশেষ পরিস্থিতিতে হাজিরা অফলাইনে নেওয়া হয়েছিল' : 'e.g. Madrasa was open, attendance taken offline'}
+                  value={overrideReason}
+                  onChange={(e) => setOverrideReason(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 bg-slate-50 font-semibold"
+                />
+              </div>
+
+              <div className="flex items-center justify-end space-x-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSelectedAutoHolidayForOverride(null)}
+                  className="px-4 py-2 border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 transition"
+                >
+                  {isBn ? 'বাতিল' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingOverride}
+                  className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold transition disabled:opacity-50"
+                >
+                  {submittingOverride ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'সংশোধন নিশ্চিত করুন' : 'Confirm Override')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

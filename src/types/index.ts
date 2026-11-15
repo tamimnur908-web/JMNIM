@@ -142,7 +142,7 @@ export interface InstitutionSettings {
   authorizedSignatoryPhone?: string;
   authorizedSignatoryUpdatedBy?: string;
   authorizedSignatoryUpdatedAt?: string;
-  // Auto Check-out and Missed Check-out Settings
+  attendanceCutoffTime?: string; // e.g. "12:00" - time after which if 0 teachers check in, it becomes Auto Holiday
   autoCheckOutEnabled?: boolean;
   autoCheckOutWaitingMinutes?: number; // Additional waiting period in minutes (e.g. 30)
   autoCheckOutNotifyAdmin?: boolean;
@@ -236,6 +236,29 @@ export interface TeacherLeaveApplication {
   grantedAt?: string;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface SpecialHoliday {
+  id: string;
+  name: string; // e.g. "ঈদুল ফিতরের ছুটি", "পরীক্ষার ছুটি"
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  reason: string; // e.g. "ঈদ", "পরীক্ষা", "সরকারি ছুটি", "জরুরি মাদরাসা বন্ধ"
+  description?: string;
+  createdAt?: string;
+  createdBy?: string;
+}
+
+export interface AutoHolidayRecord {
+  id: string; // date YYYY-MM-DD or doc ID
+  date: string; // YYYY-MM-DD
+  reason: string; // e.g. "কোনো শিক্ষক হাজিরা দেননি"
+  status: 'confirmed' | 'overridden';
+  overriddenBy?: string;
+  overriddenByName?: string;
+  overriddenAt?: string;
+  overrideReason?: string;
+  createdAt: string;
 }
 
 export interface AttendanceInterval {
