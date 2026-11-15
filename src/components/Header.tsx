@@ -13,7 +13,10 @@ import {
   ChevronDown, 
   CheckCircle,
   Bell,
-  ExternalLink
+  ExternalLink,
+  MapPin,
+  ShieldCheck,
+  ArrowRight
 } from 'lucide-react';
 import { NotificationItem } from '../types';
 
@@ -136,27 +139,62 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onNavigate }) =
     }
   };
 
-  const handleMarkAsRead = async (notif: NotificationItem) => {
-    const targetPage = resolveNotificationTargetPage(notif);
+  const handleMarkAsRead = (notif: NotificationItem) => {
+    const targetPage = resolveNotificationTargetPage(notif) || 'dashboard';
 
+    // Optimistically mark as read in local state
+    setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, read: true } : n));
+
+    // Fire and update doc asynchronously in Firestore without blocking UI navigation
     if (!notif.read) {
-      try {
-        await updateDoc(doc(db, 'notifications', notif.id), { read: true });
-        setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, read: true } : n));
-      } catch (err) {
+      updateDoc(doc(db, 'notifications', notif.id), { read: true }).catch((err) => {
         console.warn("Could not mark notif as read:", err);
-      }
+      });
     }
 
-    if (targetPage && onNavigate) {
-      setNotifOpen(false);
-      if (notif.applicantUid) {
-        sessionStorage.setItem('open_approval_uid', notif.applicantUid);
+    // Immediately close dropdown
+    setNotifOpen(false);
+
+    // Extract teacher ID if present or embedded in message (e.g. "sharna akter (T-980)...")
+    const fullText = `${notif.title || ''} ${notif.message || ''}`;
+    const matchedTeacherId = notif.teacherId || 
+      notif.message?.match(/\((T-[^)]+)\)/i)?.[1] || 
+      notif.message?.match(/\(([A-Za-z0-9_-]{2,15})\)/)?.[1] ||
+      '';
+
+    const isCheckoutNotice = 
+      notif.type === 'missed_checkout' || 
+      notif.type === 'auto_checkout' || 
+      fullText.includes('চেক-আউট') || 
+      fullText.toLowerCase().includes('check-out');
+
+    if (targetPage === 'teacherAttendance' || isCheckoutNotice) {
+      if (matchedTeacherId) {
+        sessionStorage.setItem('open_attendance_teacher', matchedTeacherId);
       }
-      if (notif.salaryPaymentId) {
-        sessionStorage.setItem('open_salary_payment_id', notif.salaryPaymentId);
-        window.dispatchEvent(new CustomEvent('open_salary_payment', { detail: { paymentId: notif.salaryPaymentId } }));
-      }
+      sessionStorage.setItem('open_attendance_action', isCheckoutNotice ? 'check_out' : 'view');
+
+      // Dispatch instant custom event for when teacher attendance is already the active page
+      window.dispatchEvent(new CustomEvent('focus_teacher_attendance', {
+        detail: {
+          teacherId: matchedTeacherId,
+          action: isCheckoutNotice ? 'check_out' : 'view',
+          title: notif.title
+        }
+      }));
+    }
+
+    if (notif.applicantUid) {
+      sessionStorage.setItem('open_approval_uid', notif.applicantUid);
+      window.dispatchEvent(new CustomEvent('open_approval_uid', { detail: { uid: notif.applicantUid } }));
+    }
+
+    if (notif.salaryPaymentId) {
+      sessionStorage.setItem('open_salary_payment_id', notif.salaryPaymentId);
+      window.dispatchEvent(new CustomEvent('open_salary_payment', { detail: { paymentId: notif.salaryPaymentId } }));
+    }
+
+    if (onNavigate) {
       onNavigate(targetPage);
     }
   };
@@ -328,32 +366,74 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onNavigate }) =
                       {language === 'bn' ? 'কোনো নতুন বিজ্ঞপ্তি নেই।' : 'No notifications.'}
                     </div>
                   ) : (
-                    notifications.map((n) => (
-                      <div
-                        key={n.id}
-                        onClick={() => handleMarkAsRead(n)}
-                        className={`p-3 text-xs cursor-pointer hover:bg-slate-50 transition space-y-1 ${
-                          !n.read ? 'bg-blue-50/50' : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className={`font-bold ${!n.read ? 'text-blue-900' : 'text-slate-800'}`}>
-                            {n.title}
-                          </span>
-                          {!n.read && <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />}
-                        </div>
-                        <p className="text-[11px] text-slate-600 line-clamp-2">{n.message}</p>
-                        {Boolean(n.salaryPaymentId || n.linkPage === 'teacherSalary') && (
-                          <div className="pt-1">
-                            <span className="inline-flex items-center space-x-1 px-2.5 py-1 bg-blue-600 text-white rounded-md text-[10px] font-bold shadow-xs hover:bg-blue-700 transition">
-                              <ExternalLink className="w-3 h-3 mr-1" />
-                              {language === 'bn' ? 'বেতনের বিবরণ দেখুন' : 'View Salary Details'}
+                    notifications.map((n) => {
+                      const target = resolveNotificationTargetPage(n);
+                      const fullText = `${n.title || ''} ${n.message || ''}`;
+                      const isCheckout = 
+                        n.type === 'missed_checkout' || 
+                        n.type === 'auto_checkout' || 
+                        fullText.includes('চেক-আউট') || 
+                        fullText.toLowerCase().includes('check-out');
+
+                      return (
+                        <div
+                          key={n.id}
+                          onClick={() => handleMarkAsRead(n)}
+                          className={`p-3 text-xs cursor-pointer hover:bg-slate-50 transition space-y-1.5 ${
+                            !n.read ? 'bg-blue-50/50' : ''
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className={`font-bold ${!n.read ? 'text-blue-900' : 'text-slate-800'}`}>
+                              {n.title}
                             </span>
+                            {!n.read && <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />}
                           </div>
-                        )}
-                        <span className="text-[9px] text-slate-400 block">{new Date(n.createdAt).toLocaleTimeString()}</span>
-                      </div>
-                    ))
+                          <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">{n.message}</p>
+                          
+                          {/* Target Navigation Action Pill */}
+                          <div className="pt-1 flex items-center justify-between gap-2">
+                            {isCheckout ? (
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold shadow-xs transition">
+                                <MapPin className="w-3 h-3 mr-1" />
+                                {language === 'bn' ? 'চেক-আউট পেজে যান →' : 'Go to Check-Out →'}
+                              </span>
+                            ) : target === 'teacherAttendance' ? (
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold shadow-xs transition">
+                                <MapPin className="w-3 h-3 mr-1" />
+                                {language === 'bn' ? 'হাজিরা পেজে যান →' : 'Go to Attendance →'}
+                              </span>
+                            ) : target === 'userApprovals' ? (
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-bold shadow-xs transition">
+                                <ShieldCheck className="w-3 h-3 mr-1" />
+                                {language === 'bn' ? 'অনুমোদন পেজে যান →' : 'Go to Approvals →'}
+                              </span>
+                            ) : target === 'teacherSalary' || Boolean(n.salaryPaymentId) ? (
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shadow-xs transition">
+                                <ExternalLink className="w-3 h-3 mr-1" />
+                                {language === 'bn' ? 'বেতন বিবরণী →' : 'Salary Details →'}
+                              </span>
+                            ) : target === 'students' ? (
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[10px] font-bold shadow-xs transition">
+                                <ArrowRight className="w-3 h-3 mr-1" />
+                                {language === 'bn' ? 'শিক্ষার্থী তালিকা →' : 'Students →'}
+                              </span>
+                            ) : target === 'feeManagement' ? (
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[10px] font-bold shadow-xs transition">
+                                <ArrowRight className="w-3 h-3 mr-1" />
+                                {language === 'bn' ? 'ফি কালেকশন →' : 'Fee Collection →'}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md text-[10px] font-bold transition">
+                                <ArrowRight className="w-3 h-3 mr-1" />
+                                {language === 'bn' ? 'সংশ্লিষ্ট পেজে যান →' : 'Open Page →'}
+                              </span>
+                            )}
+                            <span className="text-[9px] text-slate-400 block">{new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          </div>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </div>

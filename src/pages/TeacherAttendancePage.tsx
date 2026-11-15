@@ -115,6 +115,7 @@ export const TeacherAttendancePage: React.FC = () => {
   const [todayEvents, setTodayEvents] = useState<TeacherAttendanceEvent[]>([]);
   const [teachersList, setTeachersList] = useState<Teacher[]>([]);
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>('');
+  const [highlightCheckout, setHighlightCheckout] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
@@ -223,7 +224,10 @@ export const TeacherAttendancePage: React.FC = () => {
       list.sort((a, b) => a.teacherId.localeCompare(b.teacherId));
       setTeachersList(list);
 
-      if (!isAdminOrSuperAdmin) {
+      const pendingTarget = sessionStorage.getItem('open_attendance_teacher');
+      if (pendingTarget && list.some(t => t.teacherId === pendingTarget)) {
+        setSelectedTeacherId(pendingTarget);
+      } else if (!isAdminOrSuperAdmin) {
         const found = list.find(t => 
           (currentUser?.uid && t.userId === currentUser.uid) || 
           (userProfile?.teacherId && t.teacherId === userProfile.teacherId)
@@ -268,6 +272,65 @@ export const TeacherAttendancePage: React.FC = () => {
       unsubLeaves();
     };
   }, [currentUser, userProfile, isAdminOrSuperAdmin]);
+
+  // Deep-linking & Navigation Focus Listener from Header Notification
+  useEffect(() => {
+    const handleFocusAttendance = (e: any) => {
+      const { teacherId, action } = e.detail || {};
+      if (teacherId) {
+        setSelectedTeacherId(teacherId);
+      }
+      if (action === 'check_out') {
+        setHighlightCheckout(true);
+        setTimeout(() => setHighlightCheckout(false), 8000);
+        setMessage({
+          type: 'warning',
+          text: isBn 
+            ? `${teacherId ? `শিক্ষক (${teacherId})` : 'বিজ্ঞপ্তি'}-এর চেক-আউট সম্পন্ন করতে নিচের নীল চেক-আউট বাটনটি ব্যবহার করুন।` 
+            : `Please click the blue Check-Out button below to complete check-out.`
+        });
+      }
+      setTimeout(() => {
+        const ctrlElem = document.getElementById('attendance-entry-controls');
+        if (ctrlElem) {
+          ctrlElem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 100);
+    };
+
+    window.addEventListener('focus_teacher_attendance', handleFocusAttendance);
+
+    // Initial check from sessionStorage (when navigated from another page)
+    const storedTeacher = sessionStorage.getItem('open_attendance_teacher');
+    const storedAction = sessionStorage.getItem('open_attendance_action');
+    if (storedTeacher) {
+      setSelectedTeacherId(storedTeacher);
+      sessionStorage.removeItem('open_attendance_teacher');
+    }
+    if (storedAction === 'check_out') {
+      setHighlightCheckout(true);
+      setTimeout(() => setHighlightCheckout(false), 8000);
+      sessionStorage.removeItem('open_attendance_action');
+      setMessage({
+        type: 'warning',
+        text: isBn 
+          ? `বিজ্ঞপ্তি লিংক: চেক-আউট সম্পন্ন করতে নিচের নীল বাটনটিতে ক্লিক করুন।` 
+          : `Notification link: Click the blue Check-Out button below to complete check-out.`
+      });
+    }
+    if (storedTeacher || storedAction) {
+      setTimeout(() => {
+        const ctrlElem = document.getElementById('attendance-entry-controls');
+        if (ctrlElem) {
+          ctrlElem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 250);
+    }
+
+    return () => {
+      window.removeEventListener('focus_teacher_attendance', handleFocusAttendance);
+    };
+  }, [isBn]);
 
   // Selected Date Attendance Events Listener
   useEffect(() => {
@@ -1643,7 +1706,7 @@ export const TeacherAttendancePage: React.FC = () => {
       </div>
 
       {/* Main Attendance Interaction Card */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div id="attendance-entry-controls" className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
           <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
             <FileCheck className="w-4 h-4 text-blue-600 shrink-0" />
@@ -1655,6 +1718,22 @@ export const TeacherAttendancePage: React.FC = () => {
             </span>
           )}
         </div>
+
+        {highlightCheckout && (
+          <div className="p-3.5 bg-blue-50 border-2 border-blue-500 rounded-xl flex items-center justify-between gap-2 text-xs text-blue-950 font-bold animate-fadeIn">
+            <div className="flex items-center space-x-2">
+              <CheckCircle className="w-5 h-5 text-blue-600 shrink-0 animate-pulse" />
+              <span>
+                {isBn 
+                  ? `বিজ্ঞপ্তি লিংক: ${effectiveTeacher ? effectiveTeacher.fullName : ''} (${effectiveTeacher?.teacherId || selectedTeacherId})-এর চেক-আউট কন্ট্রোল নিচে প্রস্তুত।`
+                  : `Notification Target: Check-Out controls loaded for ${effectiveTeacher?.fullName || selectedTeacherId}.`}
+              </span>
+            </div>
+            <span className="text-[10px] text-blue-700 bg-white px-2 py-0.5 rounded-full border border-blue-200 uppercase tracking-wider shrink-0 font-mono">
+              {isBn ? 'সক্রিয় ফোকাস' : 'Focused'}
+            </span>
+          </div>
+        )}
 
         {message && (
           <div className={`p-3 rounded-xl text-xs font-medium flex items-center space-x-2 animate-fadeIn ${
@@ -1777,7 +1856,9 @@ export const TeacherAttendancePage: React.FC = () => {
           <button
             onClick={() => handleAttendance('check_out', 'final')}
             disabled={submitting || !hasActiveInterval || (!isAdminOrSuperAdmin && (!effectiveTeacher || !isWithinRadius))}
-            className="w-full sm:flex-1 flex items-center justify-center space-x-2 py-3.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow transition disabled:cursor-not-allowed"
+            className={`w-full sm:flex-1 flex items-center justify-center space-x-2 py-3.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow transition disabled:cursor-not-allowed ${
+              highlightCheckout ? 'ring-4 ring-blue-500 ring-offset-2 animate-pulse scale-[1.02] shadow-xl shadow-blue-500/40 bg-blue-700' : ''
+            }`}
           >
             <CheckCircle className="w-4 h-4" />
             <span>{isBn ? "চেক-আউট সম্পন্ন করুন (Check-Out)" : "Check-Out"}</span>

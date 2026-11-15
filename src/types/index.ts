@@ -641,11 +641,14 @@ export interface NotificationItem {
   id: string;
   title: string;
   message: string;
-  type: 'approval_request' | 'approval_result' | 'import_summary' | 'system' | 'salary_payment' | 'salary_reminder';
+  type: 'approval_request' | 'approval_result' | 'import_summary' | 'system' | 'salary_payment' | 'salary_reminder' | 'missed_checkout' | 'auto_checkout' | 'leave_request' | 'leave_approved' | 'leave_rejected' | 'user_registration' | 'account_approval' | string;
   read: boolean;
   linkPage?: string;
   targetRole?: UserRole[];
   targetUid?: string;
+  teacherId?: string;
+  teacherName?: string;
+  action?: string;
   salaryPaymentId?: string;
   salaryMonth?: string;
   applicantUid?: string;

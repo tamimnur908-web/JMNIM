@@ -104,6 +104,9 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
                 message: `${currentOpenCheckIn.teacherName} (${currentOpenCheckIn.teacherId}) '${scheduleName}'-এ চেক-ইন করলেও নির্ধারিত প্রস্থান সময় ${scheduledCheckoutTime}-এ চেক-আউট সম্পন্ন করেননি।`,
                 type: 'missed_checkout',
                 linkPage: 'teacherAttendance',
+                teacherId: currentOpenCheckIn.teacherId,
+                teacherName: currentOpenCheckIn.teacherName,
+                action: 'check_out',
                 targetRole: ['admin', 'principal'],
                 read: false,
                 createdAt: new Date().toISOString()
@@ -116,6 +119,9 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
                 message: `সম্মানিত ${currentOpenCheckIn.teacherName}, আপনার আজকের '${scheduleName}' নির্ধারিত প্রস্থান সময় (${scheduledCheckoutTime}) অতিক্রম করেছে। অনুগ্রহ করে দ্রুত চেক-আউট সম্পন্ন করুন।`,
                 type: 'missed_checkout',
                 linkPage: 'teacherAttendance',
+                teacherId: currentOpenCheckIn.teacherId,
+                teacherName: currentOpenCheckIn.teacherName,
+                action: 'check_out',
                 targetUid: currentOpenCheckIn.teacherUid,
                 read: false,
                 createdAt: new Date().toISOString()
@@ -171,6 +177,9 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
                 message: `${currentOpenCheckIn.teacherName} (${currentOpenCheckIn.teacherId})-এর '${scheduleName}' খোলা সেশনটি অতিরিক্ত ${waitingPeriod} মিনিট অপেক্ষার পর স্বয়ংক্রিয়ভাবে Auto Check-Out করা হয়েছে।`,
                 type: 'auto_checkout',
                 linkPage: 'teacherAttendance',
+                teacherId: currentOpenCheckIn.teacherId,
+                teacherName: currentOpenCheckIn.teacherName,
+                action: 'check_out',
                 targetRole: ['admin', 'principal'],
                 read: false,
                 createdAt: new Date().toISOString()
@@ -183,6 +192,9 @@ export const runAttendanceSentinel = async (settings: InstitutionSettings): Prom
                 message: `সম্মানিত ${currentOpenCheckIn.teacherName}, আপনার আজকের '${scheduleName}' সেশনটি নির্ধারিত সময়সীমা উত্তীর্ণ হওয়ায় সিস্টেম কর্তৃক স্বয়ংক্রিয়ভাবে (${cutoffTimeString}) অটো চেক-আউট সম্পন্ন করা হয়েছে।`,
                 type: 'auto_checkout',
                 linkPage: 'teacherAttendance',
+                teacherId: currentOpenCheckIn.teacherId,
+                teacherName: currentOpenCheckIn.teacherName,
+                action: 'check_out',
                 targetUid: currentOpenCheckIn.teacherUid,
                 read: false,
                 createdAt: new Date().toISOString()
