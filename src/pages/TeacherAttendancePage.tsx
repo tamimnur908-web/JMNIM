@@ -119,14 +119,6 @@ export const TeacherAttendancePage: React.FC = () => {
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>('');
   const [highlightCheckout, setHighlightCheckout] = useState<boolean>(false);
   const [focusedTeacherId, setFocusedTeacherId] = useState<string | null>(null);
-  const [activeNotificationPopup, setActiveNotificationPopup] = useState<{
-    title: string;
-    message: string;
-    teacherId?: string;
-    action?: string;
-    type?: string;
-    createdAt?: string;
-  } | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
@@ -286,56 +278,35 @@ export const TeacherAttendancePage: React.FC = () => {
 
   // Deep-linking & Navigation Focus Listener from Header Notification
   useEffect(() => {
+    let timer: NodeJS.Timeout | null = null;
+
     const handleFocusAttendance = (e: any) => {
-      const { teacherId, action, title, message, type, createdAt } = e.detail || {};
+      const { teacherId, action } = e.detail || {};
       if (teacherId) {
         setSelectedTeacherId(teacherId);
         setFocusedTeacherId(teacherId);
       }
       if (action === 'check_out') {
         setHighlightCheckout(true);
-        setTimeout(() => setHighlightCheckout(false), 12000);
       }
-      if (title || message) {
-        setActiveNotificationPopup({
-          title: title || (isBn ? 'বিজ্ঞপ্তি বিস্তারিত' : 'Notification Alert'),
-          message: message || '',
-          teacherId,
-          action,
-          type,
-          createdAt
-        });
-      }
+
+      // Scroll smoothly to the target card
       setTimeout(() => {
-        const ctrlElem = document.getElementById('attendance-entry-controls');
-        if (ctrlElem) {
-          ctrlElem.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 100);
+        const targetCard = (teacherId && document.getElementById(`teacher-card-${teacherId}`)) || document.getElementById('attendance-entry-controls');
+        targetCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+
+      // Highlight stays for 4.5 seconds and then vanishes automatically
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setFocusedTeacherId(null);
+        setHighlightCheckout(false);
+      }, 4500);
     };
 
     window.addEventListener('focus_teacher_attendance', handleFocusAttendance);
 
     // Initial check from sessionStorage (when navigated from another page)
-    const storedPayloadStr = sessionStorage.getItem('open_attendance_notif_payload');
-    if (storedPayloadStr) {
-      try {
-        const payload = JSON.parse(storedPayloadStr);
-        setActiveNotificationPopup(payload);
-        if (payload.teacherId) {
-          setSelectedTeacherId(payload.teacherId);
-          setFocusedTeacherId(payload.teacherId);
-        }
-        if (payload.action === 'check_out') {
-          setHighlightCheckout(true);
-          setTimeout(() => setHighlightCheckout(false), 12000);
-        }
-      } catch (err) {
-        console.warn("Failed to parse stored notif payload:", err);
-      }
-      sessionStorage.removeItem('open_attendance_notif_payload');
-    }
-
     const storedTeacher = sessionStorage.getItem('open_attendance_teacher');
     const storedAction = sessionStorage.getItem('open_attendance_action');
     if (storedTeacher) {
@@ -345,19 +316,25 @@ export const TeacherAttendancePage: React.FC = () => {
     }
     if (storedAction === 'check_out') {
       setHighlightCheckout(true);
-      setTimeout(() => setHighlightCheckout(false), 12000);
       sessionStorage.removeItem('open_attendance_action');
     }
-    if (storedTeacher || storedAction || storedPayloadStr) {
+    sessionStorage.removeItem('open_attendance_notif_payload');
+
+    if (storedTeacher || storedAction) {
       setTimeout(() => {
-        const ctrlElem = document.getElementById('attendance-entry-controls');
-        if (ctrlElem) {
-          ctrlElem.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
+        const targetCard = (storedTeacher && document.getElementById(`teacher-card-${storedTeacher}`)) || document.getElementById('attendance-entry-controls');
+        targetCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 250);
+
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setFocusedTeacherId(null);
+        setHighlightCheckout(false);
+      }, 4500);
     }
 
     return () => {
+      if (timer) clearTimeout(timer);
       window.removeEventListener('focus_teacher_attendance', handleFocusAttendance);
     };
   }, [isBn]);
@@ -3439,139 +3416,6 @@ export const TeacherAttendancePage: React.FC = () => {
                 </div>
               </div>
 
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* NOTIFICATION QUICK-ACTION POPUP / MODAL */}
-      {activeNotificationPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-scaleUp">
-            {/* Modal Header */}
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 text-white flex items-start justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center shrink-0">
-                  <Bell className="w-5 h-5 text-amber-300 animate-bounce" />
-                </div>
-                <div>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-400 text-slate-900 px-2 py-0.5 rounded-full shadow-xs">
-                      {isBn ? "বিজ্ঞপ্তির মূল বিষয়বস্তু" : "Notification Notice"}
-                    </span>
-                    {activeNotificationPopup.createdAt && (
-                      <span className="text-[11px] text-blue-100">
-                        {new Date(activeNotificationPopup.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="text-base font-bold mt-1 leading-snug">
-                    {activeNotificationPopup.title}
-                  </h3>
-                </div>
-              </div>
-              <button
-                onClick={() => setActiveNotificationPopup(null)}
-                className="text-white/80 hover:text-white p-1 rounded-xl hover:bg-white/10 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-5 space-y-4">
-              {/* Message Banner */}
-              <div className="p-3.5 bg-blue-50/80 border border-blue-200 rounded-2xl space-y-1.5">
-                <div className="text-[11px] font-bold text-blue-900 uppercase tracking-wider flex items-center space-x-1.5">
-                  <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span>{isBn ? "বিজ্ঞপ্তির বিবরণ:" : "Notice Details:"}</span>
-                </div>
-                <p className="text-xs text-slate-700 leading-relaxed font-medium">
-                  {activeNotificationPopup.message}
-                </p>
-              </div>
-
-              {/* Matched Teacher Information */}
-              {effectiveTeacher && (
-                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between gap-3">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-11 h-11 rounded-2xl bg-blue-600 text-white font-bold flex items-center justify-center text-sm shadow-xs">
-                      {effectiveTeacher.fullName.charAt(0)}
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-sm text-slate-900">
-                        {effectiveTeacher.fullName}
-                      </h4>
-                      <p className="text-xs text-slate-500">
-                        <span className="font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 mr-1.5">
-                          {effectiveTeacher.teacherId}
-                        </span>
-                        {effectiveTeacher.designation || (isBn ? 'শিক্ষক' : 'Teacher')}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${
-                      hasActiveInterval 
-                        ? 'bg-amber-100 text-amber-800 border-amber-300' 
-                        : 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                    }`}>
-                      {hasActiveInterval 
-                        ? (isBn ? `সেশন খোলা (${activeOpenInterval?.checkIn.time})` : `Open (${activeOpenInterval?.checkIn.time})`)
-                        : (isBn ? 'চেক-আউট সম্পন্ন' : 'Checked Out')}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Guidance text */}
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                {isBn
-                  ? "সরাসরি নিচে থেকে এই শিক্ষকের জন্য চেক-আউট সম্পন্ন করতে পারেন অথবা পেজে মার্ক করা কার্ড দেখতে পারেন।"
-                  : "You can complete checkout for this teacher directly below or dismiss to see the highlighted card on page."}
-              </p>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row items-center gap-2 pt-2 border-t border-slate-100">
-                {activeNotificationPopup.action === 'check_out' && (
-                  <button
-                    onClick={async () => {
-                      if (hasActiveInterval) {
-                        await handleAttendance('check_out', 'final');
-                        setActiveNotificationPopup(null);
-                      } else {
-                        setActiveNotificationPopup(null);
-                        const ctrl = document.getElementById('attendance-entry-controls');
-                        ctrl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      }
-                    }}
-                    disabled={submitting || (!isAdminOrSuperAdmin && (!effectiveTeacher || !isWithinRadius))}
-                    className="w-full sm:flex-1 py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition flex items-center justify-center space-x-2"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    <span>
-                      {hasActiveInterval 
-                        ? (isBn ? "এখনই চেক-আউট সম্পন্ন করুন" : "Complete Check-Out Now")
-                        : (isBn ? "চেক-আউট কন্ট্রোলে যান" : "Go to Check-Out Control")}
-                    </span>
-                  </button>
-                )}
-
-                <button
-                  onClick={() => {
-                    const tid = activeNotificationPopup.teacherId;
-                    setActiveNotificationPopup(null);
-                    setTimeout(() => {
-                      const targetCard = (tid && document.getElementById(`teacher-card-${tid}`)) || document.getElementById('attendance-entry-controls');
-                      targetCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }, 100);
-                  }}
-                  className="w-full sm:w-auto py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5"
-                >
-                  <Eye className="w-4 h-4 text-slate-500" />
-                  <span>{isBn ? "পেজে চিহ্নিত রেকর্ড দেখুন" : "View Marked Record"}</span>
-                </button>
-              </div>
             </div>
           </div>
         </div>
