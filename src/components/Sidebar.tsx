@@ -19,6 +19,9 @@ import {
   Settings,
   Database,
   ShieldCheck,
+  UserCheck,
+  Briefcase,
+  Globe,
   X
 } from 'lucide-react';
 import { ERPModule } from '../types';
@@ -48,6 +51,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onSelectPage, isO
     { id: 'teacherAttendance', module: 'attendance', label: t.teacherAttendance, icon: MapPin, roles: ['admin', 'principal', 'teacher'] },
     { id: 'dashboard', module: 'dashboard', label: t.dashboard, icon: LayoutDashboard, roles: ['admin', 'principal', 'teacher', 'accountant', 'staff'] },
     { id: 'userApprovals', module: 'userApprovals', label: t.userApprovals, icon: ShieldCheck, roles: ['admin', 'principal'] },
+    { id: 'guardianApprovals', module: 'userApprovals', label: language === 'bn' ? 'অভিভাবক লিঙ্ক আবেদন' : 'Guardian Requests', icon: UserCheck, roles: ['admin', 'principal'] },
+    { id: 'teacherApplications', module: 'teachers', label: language === 'bn' ? 'শিক্ষক চাকরির আবেদন' : 'Teacher Applications', icon: Briefcase, roles: ['admin', 'principal'] },
     { id: 'teachers', module: 'teachers', label: t.teachers, icon: Users, roles: ['admin', 'principal'] },
     { id: 'attendanceAudit', module: 'attendance', label: t.attendanceAudit, icon: ClipboardCheck, roles: ['admin', 'principal'] },
     { id: 'students', module: 'students', label: t.students, icon: GraduationCap, roles: ['admin', 'principal', 'teacher', 'accountant', 'staff'] },
@@ -61,6 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentPage, onSelectPage, isO
     { id: 'notices', module: 'notices', label: t.notices, icon: Bell, roles: ['admin', 'principal', 'teacher', 'accountant', 'staff'] },
     { id: 'reports', module: 'reports', label: t.reports, icon: FileSpreadsheet, roles: ['admin', 'principal', 'accountant'] },
     { id: 'settings', module: 'settings', label: t.settings, icon: Settings, roles: ['admin'] },
+    { id: 'websiteSettings', module: 'settings', label: language === 'bn' ? 'পাবলিক ওয়েবসাইট সেটিংস' : 'Website Settings', icon: Globe, roles: ['admin'] },
     { id: 'backupRestore', module: 'backupRestore', label: t.backupRestore, icon: Database, roles: ['admin'] },
   ];
 

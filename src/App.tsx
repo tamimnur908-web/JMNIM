@@ -10,7 +10,7 @@ import { PendingApprovalPage } from './pages/PendingApprovalPage';
 import { UserApprovalsPage } from './pages/UserApprovalsPage';
 import { Loader2, ShieldAlert } from 'lucide-react';
 
-// All 16 Sidebar Modules
+// All Existing 16 Sidebar Modules
 import { DashboardPage } from './pages/DashboardPage';
 import { TeacherAttendancePage } from './pages/TeacherAttendancePage';
 import { TeacherManagementPage } from './pages/TeacherManagementPage';
@@ -31,6 +31,15 @@ import { ERPModule, isPendingStatus } from './types';
 import { useSettings } from './context/SettingsContext';
 import { runAttendanceSentinel } from './utils/attendanceSentinel';
 
+// New Extensions: Public Website, Teacher Application, Guardian Portal & Approvals
+import { PublicWebsite } from './pages/public/PublicWebsite';
+import { TeacherApplicationPage } from './pages/public/TeacherApplicationPage';
+import { GuardianLoginPage } from './pages/guardian/GuardianLoginPage';
+import { GuardianRegisterPage } from './pages/guardian/GuardianRegisterPage';
+import { GuardianPortal } from './pages/guardian/GuardianPortal';
+import { GuardianApprovalsSection } from './pages/admin/GuardianApprovalsSection';
+import { TeacherApplicationsSection } from './pages/admin/TeacherApplicationsSection';
+
 const PAGE_MODULE_MAP: Record<string, ERPModule> = {
   dashboard: 'dashboard',
   teacherAttendance: 'attendance',
@@ -47,14 +56,17 @@ const PAGE_MODULE_MAP: Record<string, ERPModule> = {
   notices: 'notices',
   reports: 'reports',
   settings: 'settings',
+  websiteSettings: 'settings',
   backupRestore: 'backupRestore',
   userApprovals: 'userApprovals',
+  guardianApprovals: 'userApprovals',
+  teacherApplications: 'teachers',
 };
 
 const MainLayout: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<string>('teacherAttendance');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
-  const { currentUser, userProfile, isSuperAdmin, canApproveRegistrations, loading, hasPermission } = useAuth();
+  const { currentUser, userProfile, isSuperAdmin, hasPermission } = useAuth();
   const { settings } = useSettings();
 
   // Background attendance sentinel timer (every 60 seconds)
@@ -66,36 +78,6 @@ const MainLayout: React.FC = () => {
     }, 60000);
     return () => clearInterval(interval);
   }, [currentUser, settings]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-white space-y-4 font-bengali">
-        <Loader2 className="w-10 h-10 animate-spin text-amber-400" />
-        <div className="text-center">
-          <p className="text-base font-bold">লোড হচ্ছে...</p>
-          <p className="text-xs text-slate-400 mt-1">জামিয়া মাদীনাতুন নূর ইসলামিয়া মাদরাসা</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Not logged in -> Show LoginPage
-  if (!currentUser) {
-    return <LoginPage />;
-  }
-
-  // CRITICAL REQUIREMENT: Block access before approval or if disabled/rejected!
-  // If user is pending, rejected, or disabled and not Super Admin, show PendingApprovalPage
-  if (!isSuperAdmin && userProfile && (
-    isPendingStatus(userProfile) || 
-    userProfile.status === 'rejected' || 
-    userProfile.approvalStatus === 'rejected' ||
-    userProfile.accountStatus === 'rejected' ||
-    userProfile.status === 'disabled' ||
-    userProfile.accountStatus === 'disabled'
-  )) {
-    return <PendingApprovalPage />;
-  }
 
   // Check if current user has permission for the module
   const targetModule = PAGE_MODULE_MAP[currentPage];
@@ -127,6 +109,10 @@ const MainLayout: React.FC = () => {
         return <DashboardPage onNavigate={(p) => setCurrentPage(p)} />;
       case 'userApprovals':
         return <UserApprovalsPage />;
+      case 'guardianApprovals':
+        return <GuardianApprovalsSection />;
+      case 'teacherApplications':
+        return <TeacherApplicationsSection />;
       case 'teacherAttendance':
         return <TeacherAttendancePage />;
       case 'teachers':
@@ -155,6 +141,8 @@ const MainLayout: React.FC = () => {
         return <CentralReportsPage />;
       case 'settings':
         return <SettingsPage />;
+      case 'websiteSettings':
+        return <SettingsPage initialTab="website" />;
       case 'backupRestore':
         return <BackupRestorePage />;
       default:
@@ -189,12 +177,124 @@ const MainLayout: React.FC = () => {
   );
 };
 
+const AppContent: React.FC = () => {
+  const { currentUser, userProfile, isSuperAdmin, loading } = useAuth();
+
+  // Helper to determine initial public view from window.location.pathname
+  const getInitialPublicPage = (): string => {
+    const path = window.location.pathname.toLowerCase();
+    if (path === '/login' || path === '/erp/login' || path === '/erp') return 'erp-login';
+    if (path === '/guardian/login') return 'guardian-login';
+    if (path === '/guardian/register') return 'guardian-register';
+    if (path === '/teacher/application' || path === '/career') return 'teacher-application';
+    return 'website';
+  };
+
+  const [publicPage, setPublicPage] = useState<string>(getInitialPublicPage());
+
+  // Handle browser back/forward buttons
+  useEffect(() => {
+    const handlePopState = () => {
+      setPublicPage(getInitialPublicPage());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigatePublic = (page: string) => {
+    setPublicPage(page);
+    let targetPath = '/';
+    if (page === 'erp-login') targetPath = '/login';
+    else if (page === 'guardian-login') targetPath = '/guardian/login';
+    else if (page === 'guardian-register') targetPath = '/guardian/register';
+    else if (page === 'teacher-application') targetPath = '/teacher/application';
+
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-white space-y-4 font-bengali">
+        <Loader2 className="w-10 h-10 animate-spin text-amber-400" />
+        <div className="text-center">
+          <p className="text-base font-bold">লোড হচ্ছে...</p>
+          <p className="text-xs text-slate-400 mt-1">জামিয়া মাদীনাতুন নূর ইসলামিয়া মাদরাসা</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 1. LOGGED IN STATE
+  if (currentUser) {
+    // If logged in as a Guardian, route directly to Guardian Portal
+    if (userProfile?.role === 'guardian') {
+      return <GuardianPortal />;
+    }
+
+    // Existing Staff/Teacher/Admin pending or disabled check
+    if (!isSuperAdmin && userProfile && (
+      isPendingStatus(userProfile) || 
+      userProfile.status === 'rejected' || 
+      userProfile.approvalStatus === 'rejected' ||
+      userProfile.accountStatus === 'rejected' ||
+      userProfile.status === 'disabled' ||
+      userProfile.accountStatus === 'disabled'
+    )) {
+      return <PendingApprovalPage />;
+    }
+
+    // Existing ERP Main Layout for Admin, Teacher, Staff
+    return <MainLayout />;
+  }
+
+  // 2. PUBLIC / UNLOGGED-IN VISITOR STATE
+  if (publicPage === 'erp-login') {
+    return <LoginPage onBackToWebsite={() => navigatePublic('website')} />;
+  }
+
+  if (publicPage === 'guardian-login') {
+    return (
+      <GuardianLoginPage 
+        onBackToWebsite={() => navigatePublic('website')}
+        onGoToRegister={() => navigatePublic('guardian-register')}
+        onGoToErpLogin={() => navigatePublic('erp-login')}
+      />
+    );
+  }
+
+  if (publicPage === 'guardian-register') {
+    return (
+      <GuardianRegisterPage 
+        onBackToWebsite={() => navigatePublic('website')}
+        onGoToLogin={() => navigatePublic('guardian-login')}
+      />
+    );
+  }
+
+  if (publicPage === 'teacher-application') {
+    return (
+      <TeacherApplicationPage 
+        onBack={() => navigatePublic('website')}
+      />
+    );
+  }
+
+  // Default: Public Homepage for visitors
+  return (
+    <PublicWebsite 
+      onNavigateToPage={(p) => navigatePublic(p)}
+    />
+  );
+};
+
 export default function App() {
   return (
     <AuthProvider>
       <LanguageProvider>
         <SettingsProvider>
-          <MainLayout />
+          <AppContent />
         </SettingsProvider>
       </LanguageProvider>
     </AuthProvider>

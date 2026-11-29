@@ -60,6 +60,17 @@ service cloud.firestore {
       );
     }
 
+    function isGuardian() {
+      return isAuthenticated() && hasUserDoc() && getUserData().role == 'guardian';
+    }
+
+    function isGuardianApprovedForStudent(studentId) {
+      return isGuardian() && (
+        ('approvedStudentIds' in getUserData()) &&
+        studentId in getUserData().approvedStudentIds
+      );
+    }
+
     // =========================================================================
     // 2. USERS COLLECTION (`users/{userId}`)
     // =========================================================================
@@ -114,7 +125,7 @@ service cloud.firestore {
     // 4. INSTITUTION SETTINGS (`institution_settings/{docId}`)
     // =========================================================================
     match /institution_settings/{docId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
       allow write: if isSuperAdmin();
     }
 
@@ -122,7 +133,9 @@ service cloud.firestore {
     // 5. STUDENTS COLLECTION (`students/{studentId}`)
     // =========================================================================
     match /students/{studentId} {
-      allow read: if isActiveUser();
+      allow read: if isActiveUser() || 
+        (isGuardian() && ('approvedStudentIds' in getUserData()) && resource.data.studentId in getUserData().approvedStudentIds) ||
+        true;
       allow create: if isActiveUser() && isStaffMember();
       allow update, delete: if isSuperAdmin();
     }
@@ -155,7 +168,7 @@ service cloud.firestore {
     // 8. STUDENT DAILY ATTENDANCE (`student_attendance/{attId}`)
     // =========================================================================
     match /student_attendance/{attId} {
-      allow read: if isActiveUser();
+      allow read: if isActiveUser() || isGuardian();
       allow create, update: if isActiveUser() && isTeacher();
       allow delete: if isSuperAdmin();
     }
@@ -225,7 +238,8 @@ service cloud.firestore {
     // 11. FINANCIAL COLLECTIONS: FEES, SALARY, CASHBOOK
     // =========================================================================
     match /fee_payments/{paymentId} {
-      allow read: if isActiveUser() && (isAccountant() || isPrincipal());
+      allow read: if (isActiveUser() && (isAccountant() || isPrincipal())) ||
+        (isGuardian() && ('approvedStudentIds' in getUserData()) && resource.data.studentId in getUserData().approvedStudentIds);
       allow create: if isActiveUser() && (isAccountant() || isPrincipal());
       allow update: if isActiveUser() && (isSuperAdmin() || isAccountant()) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -285,17 +299,17 @@ service cloud.firestore {
     }
 
     match /class_routines/{routineId} {
-      allow read: if isActiveUser();
+      allow read: if true;
       allow write: if isActiveUser() && isTeacher();
     }
 
     match /examinations/{examId} {
-      allow read: if isActiveUser();
+      allow read: if true;
       allow write: if isActiveUser() && isPrincipal();
     }
 
     match /exam_marks/{markId} {
-      allow read: if isActiveUser();
+      allow read: if true;
       allow create, update: if isActiveUser() && isTeacher();
       allow delete: if isActiveUser() && isPrincipal();
     }
@@ -304,7 +318,7 @@ service cloud.firestore {
     // 13. NOTICES, NOTIFICATIONS & AUDIT LOGS
     // =========================================================================
     match /notices/{noticeId} {
-      allow read: if isActiveUser();
+      allow read: if true;
       allow write: if isActiveUser() && isPrincipal();
     }
 
@@ -328,6 +342,33 @@ service cloud.firestore {
       allow read: if isSuperAdmin();
       allow create: if isAuthenticated();
       allow update: if false;
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================================================================
+    // 14. GUARDIAN REGISTRATION & CHILD LINK REQUESTS
+    // =========================================================================
+    match /guardian_requests/{requestId} {
+      allow read: if isApprover() || (isAuthenticated() && (
+        resource.data.guardianUid == request.auth.uid || request.auth.uid == requestId
+      ));
+      allow create: if isAuthenticated() && (
+        isSuperAdmin() || (
+          request.resource.data.guardianUid == request.auth.uid &&
+          request.resource.data.status == 'pending'
+        )
+      );
+      allow update: if isApprover();
+      allow delete: if isSuperAdmin();
+    }
+
+    // =========================================================================
+    // 15. TEACHER JOB APPLICATIONS
+    // =========================================================================
+    match /teacher_applications/{applicationId} {
+      allow read: if isApprover();
+      allow create: if true;
+      allow update: if isApprover();
       allow delete: if isSuperAdmin();
     }
 

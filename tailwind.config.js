@@ -19,6 +19,7 @@ export default {
       },
       fontFamily: {
         bengali: ['"Hind Siliguri"', '"Kalpurush"', 'system-ui', 'sans-serif'],
+        english: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
       }
     },
   },

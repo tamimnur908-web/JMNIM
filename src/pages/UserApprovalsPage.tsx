@@ -24,6 +24,7 @@ import {
   ShieldCheck, 
   UserCheck, 
   UserX, 
+  Briefcase, 
   Users, 
   Clock, 
   AlertCircle, 
@@ -61,6 +62,8 @@ import {
   isPendingStatus
 } from '../types';
 import { logAudit } from '../utils/auditLogger';
+import { GuardianApprovalsSection } from './admin/GuardianApprovalsSection';
+import { TeacherApplicationsSection } from './admin/TeacherApplicationsSection';
 
 const ALL_MODULES: { id: ERPModule; nameBn: string; nameEn: string }[] = [
   { id: 'dashboard', nameBn: 'ড্যাশবোর্ড', nameEn: 'Dashboard' },
@@ -165,6 +168,21 @@ const PRESETS: Record<UserRole, UserPermissions> = {
     settings: [],
     backupRestore: [],
     userApprovals: []
+  },
+  guardian: {
+    dashboard: ['view'],
+    students: ['view'],
+    teachers: [],
+    attendance: ['view'],
+    fees: ['view'],
+    payroll: [],
+    accounts: [],
+    academic: ['view'],
+    notices: ['view'],
+    reports: [],
+    settings: [],
+    backupRestore: [],
+    userApprovals: []
   }
 };
 
@@ -174,7 +192,7 @@ export const UserApprovalsPage: React.FC = () => {
   const { settings, updateSettings } = useSettings();
   const isBn = language === 'bn';
 
-  const [activeTab, setActiveTab] = useState<'pending' | 'users' | 'sync_repair' | 'approvers'>('pending');
+  const [activeTab, setActiveTab] = useState<'pending' | 'users' | 'sync_repair' | 'approvers' | 'guardian_requests' | 'teacher_applications'>('pending');
   const [showBatchRepairConfirm, setShowBatchRepairConfirm] = useState(false);
   const [batchRepairProgress, setBatchRepairProgress] = useState<{ current: number; total: number; message: string } | null>(null);
   const [requests, setRequests] = useState<RegistrationRequest[]>([]);
@@ -868,6 +886,26 @@ export const UserApprovalsPage: React.FC = () => {
               <span>{isBn ? "অনুমোদন ক্ষমতা ডেলিগেশন" : "Approver Delegation"}</span>
             </button>
           )}
+
+          <button
+            onClick={() => setActiveTab('guardian_requests')}
+            className={`px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition ${
+              activeTab === 'guardian_requests' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span>{isBn ? "অভিভাবক লিঙ্ক আবেদন" : "Guardian Requests"}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('teacher_applications')}
+            className={`px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition ${
+              activeTab === 'teacher_applications' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5 text-amber-600" />
+            <span>{isBn ? "নতুন শিক্ষক আবেদন" : "Teacher Applications"}</span>
+          </button>
         </div>
       </div>
 
@@ -1062,6 +1100,8 @@ export const UserApprovalsPage: React.FC = () => {
         </div>
       )}
 
+
+
       {/* ============================================================== */}
       {/* TAB 2: ALL REGISTERED USERS & PERMISSION MANAGEMENT           */}
       {/* ============================================================== */}
@@ -1246,6 +1286,8 @@ export const UserApprovalsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+
 
       {/* ============================================================== */}
       {/* TAB 3: SYSTEM SYNCHRONIZATION & REPAIR HUB (Requirement 6)     */}
@@ -1462,6 +1504,8 @@ export const UserApprovalsPage: React.FC = () => {
         </div>
       )}
 
+
+
       {/* ============================================================== */}
       {/* TAB 4: APPROVER DELEGATION (Super Admin Only)                 */}
       {/* ============================================================== */}
@@ -1517,6 +1561,20 @@ export const UserApprovalsPage: React.FC = () => {
             })}
           </div>
         </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB 5: GUARDIAN REGISTRATION & CHILD LINK REQUESTS             */}
+      {/* ============================================================== */}
+      {activeTab === 'guardian_requests' && (
+        <GuardianApprovalsSection />
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB 6: NEW TEACHER JOB APPLICATIONS                            */}
+      {/* ============================================================== */}
+      {activeTab === 'teacher_applications' && (
+        <TeacherApplicationsSection />
       )}
 
       {/* ============================================================== */}
@@ -1878,6 +1936,8 @@ export const UserApprovalsPage: React.FC = () => {
         </div>
       )}
 
+
+
       {/* ============================================================== */}
       {/* REJECTION REASON MODAL                                         */}
       {/* ============================================================== */}
@@ -1930,6 +1990,8 @@ export const UserApprovalsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+
     </div>
   );
 };

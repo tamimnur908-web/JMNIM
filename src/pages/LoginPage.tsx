@@ -34,7 +34,7 @@ const COUNTRY_CODES = [
   { code: '+60',  label: '🇲🇾 মালয়েশিয়া (+60)' }
 ];
 
-export const LoginPage: React.FC = () => {
+export const LoginPage: React.FC<{ onBackToWebsite?: () => void }> = ({ onBackToWebsite }) => {
   const { 
     loginWithEmail, 
     signupWithEmail, 
@@ -260,6 +260,18 @@ export const LoginPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {onBackToWebsite && (
+        <div className="absolute top-4 right-4 z-20">
+          <button
+            onClick={onBackToWebsite}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-white/90 backdrop-blur-sm border border-slate-200 text-slate-700 hover:text-emerald-800 shadow-sm transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>{isBn ? "পাবলিক ওয়েবসাইট" : "Public Website"}</span>
+          </button>
+        </div>
+      )}
 
       <AnimatedBotanicalCorner />
 

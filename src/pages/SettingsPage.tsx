@@ -27,12 +27,14 @@ import {
   Calendar,
   X,
   History,
-  AlertCircle
+  AlertCircle,
+  Globe
 } from 'lucide-react';
 import { collection, addDoc, getDocs, doc, updateDoc, deleteDoc, query, orderBy } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { GpsMapPicker } from '../components/GpsMapPicker';
 import { SignaturePad } from '../components/SignaturePad';
+import { PublicWebsiteSettingsSection } from './admin/PublicWebsiteSettingsSection';
 import { AuthoritySignatureBlock } from '../components/AuthoritySignatureBlock';
 import { formatNumber, formatBDT } from '../utils/formatters';
 import { MadrasaClass, Section, FeePricingMethod, SpecialHoliday, AutoHolidayRecord } from '../types';
@@ -47,13 +49,13 @@ import {
 } from '../utils/classManager';
 import { logAudit } from '../utils/auditLogger';
 
-export const SettingsPage: React.FC = () => {
+export const SettingsPage: React.FC<{ initialTab?: 'profile' | 'fees' | 'classes' | 'signatory' | 'holidays' | 'website' }> = ({ initialTab }) => {
   const { t, language } = useLanguage();
   const { settings, updateSettings } = useSettings();
   const { currentUser, role } = useAuth();
   const isBn = language === 'bn';
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'fees' | 'classes' | 'signatory' | 'holidays'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'fees' | 'classes' | 'signatory' | 'holidays' | 'website'>(initialTab || 'profile');
 
   // Weekly Holiday & Auto-Holiday Cutoff Settings
   const [selectedWeeklyHoliday, setSelectedWeeklyHoliday] = useState<string>(
@@ -648,6 +650,18 @@ export const SettingsPage: React.FC = () => {
         >
           <CalendarDays className="w-4 h-4 shrink-0" />
           <span>{isBn ? 'ছুটি ও ক্যালেন্ডার পলিসি' : 'Holidays & Calendar'}</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('website')}
+          className={`px-3 sm:px-4 py-2.5 text-xs font-bold border-b-2 transition flex items-center space-x-1.5 whitespace-nowrap shrink-0 ${
+            activeTab === 'website'
+              ? 'border-emerald-600 text-emerald-800 bg-emerald-50/50'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Globe className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{isBn ? 'পাবলিক ওয়েবসাইট সেটিংস' : 'Website Settings'}</span>
         </button>
       </div>
 
@@ -1945,6 +1959,11 @@ export const SettingsPage: React.FC = () => {
             )}
           </div>
         </div>
+      )}
+
+      {/* TAB 6: Public Website Settings & Content Control */}
+      {activeTab === 'website' && (
+        <PublicWebsiteSettingsSection />
       )}
 
       {/* MODAL: ADD / EDIT SPECIAL HOLIDAY */}

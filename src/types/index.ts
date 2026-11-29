@@ -1,4 +1,9 @@
-export type UserRole = 'admin' | 'principal' | 'teacher' | 'accountant' | 'staff';
+export type UserRole = 'admin' | 'principal' | 'teacher' | 'accountant' | 'staff' | 'guardian';
+
+import { PublicWebsiteSettings } from './websiteSettings';
+export * from './guardian';
+export * from './teacherApplication';
+export * from './websiteSettings';
 
 export type UserStatus = 'active' | 'pending' | 'pending_approval' | 'rejected' | 'disabled';
 
@@ -149,6 +154,7 @@ export interface InstitutionSettings {
   autoCheckOutNotifyTeacher?: boolean;
   missedCheckOutNotifyAdmin?: boolean;
   missedCheckOutNotifyTeacher?: boolean;
+  websiteSettings?: PublicWebsiteSettings;
   updatedAt?: string;
   updatedBy?: string;
 }
