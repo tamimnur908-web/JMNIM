@@ -38,6 +38,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
 
   const navLinks = [
     { id: 'home', label: t.navHome },
+    { id: 'admission-notice', label: isBn ? 'ভর্তি বিজ্ঞপ্তি' : 'Admission Notice', highlight: true },
     { id: 'about', label: t.navAbout },
     { id: 'academics', label: t.navAcademics },
     { id: 'strengths', label: isBn ? 'বৈশিষ্ট্য' : 'Why Us' },
@@ -54,7 +55,8 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   };
 
   return (
-    <header className={`sticky top-0 z-40 bg-white/98 backdrop-blur-md border-b border-slate-200 shadow-xs transition-colors duration-200 ${isBn ? 'font-bengali' : 'font-english'}`}>
+    <>
+    <header className={`fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm transition-colors duration-200 ${isBn ? 'font-bengali' : 'font-english'}`}>
       {/* Top Bar with Contact Info, WhatsApp & Language Switcher */}
       <div className="bg-[#0B382A] text-emerald-100 text-xs py-2 px-4 sm:px-8 border-b border-[#145A43]">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2.5">
@@ -179,13 +181,18 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
               <button
                 key={link.id}
                 onClick={() => handleNavClick(link.id)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  currentSection === link.id
-                    ? 'text-[#0B382A] bg-emerald-50 border border-emerald-200 font-bold'
-                    : 'text-slate-700 hover:text-[#0B382A] hover:bg-slate-50'
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
+                  link.highlight
+                    ? 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 font-bold'
+                    : currentSection === link.id
+                      ? 'text-[#0B382A] bg-emerald-50 border border-emerald-200 font-bold'
+                      : 'text-slate-700 hover:text-[#0B382A] hover:bg-slate-50'
                 }`}
               >
-                {link.label}
+                {link.highlight && (
+                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                )}
+                <span>{link.label}</span>
               </button>
             ))}
           </nav>
@@ -325,5 +332,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </div>
       )}
     </header>
+    <div className="h-[118px] sm:h-[114px]" aria-hidden="true" />
+    </>
   );
 };
