@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
 import { usePublicTranslation } from '../../utils/publicTranslations';
+import { resolveAdmissionCampaign } from '../../utils/admissionCampaignHelper';
 
 interface PublicHeaderProps {
   currentSection: string;
@@ -35,6 +36,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   const web = settings.websiteSettings || {};
   const { t, lang, setLang, isBn } = usePublicTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const campaign = resolveAdmissionCampaign(settings);
 
   const navLinks = [
     { id: 'home', label: t.navHome },
@@ -50,6 +52,11 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   ];
 
   const handleNavClick = (id: string) => {
+    if (id === 'admission-notice' && onNavigateToPage) {
+      onNavigateToPage('admission-info');
+      setMobileMenuOpen(false);
+      return;
+    }
     onNavigateSection(id);
     setMobileMenuOpen(false);
   };
@@ -57,6 +64,24 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
   return (
     <>
     <header className={`fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm transition-colors duration-200 ${isBn ? 'font-bengali' : 'font-english'}`}>
+      {/* Global Admission Announcement Bar */}
+      {campaign.showAnnouncementBar && (
+        <div className="bg-gradient-to-r from-[#07261C] via-[#124D3A] to-[#07261C] text-white border-b border-[#C6A04A]/70 px-3 sm:px-6 py-1.5">
+          <div className="max-w-7xl mx-auto flex items-center justify-center sm:justify-between gap-2 text-[11px] sm:text-xs">
+            <p className="font-bold text-amber-100 truncate text-center sm:text-left">
+              {campaign.announcementBarText}
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigateToPage ? onNavigateToPage('admission-info') : handleNavClick('admission-notice')}
+              className="shrink-0 px-2.5 py-0.5 rounded-full bg-amber-400 hover:bg-amber-300 text-[#07261C] font-extrabold text-[11px] transition shadow-xs"
+            >
+              {isBn ? 'বিস্তারিত দেখুন' : 'View Details'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Top Bar with Contact Info, WhatsApp & Language Switcher */}
       <div className="bg-[#0B382A] text-emerald-100 text-xs py-2 px-4 sm:px-8 border-b border-[#145A43]">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2.5">
@@ -332,7 +357,7 @@ export const PublicHeader: React.FC<PublicHeaderProps> = ({
         </div>
       )}
     </header>
-    <div className="h-[118px] sm:h-[114px]" aria-hidden="true" />
+    <div className={campaign.showAnnouncementBar ? 'h-[150px] sm:h-[146px]' : 'h-[118px] sm:h-[114px]'} aria-hidden="true" />
     </>
   );
 };

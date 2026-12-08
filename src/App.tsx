@@ -33,6 +33,7 @@ import { runAttendanceSentinel } from './utils/attendanceSentinel';
 
 // New Extensions: Public Website, Teacher Application, Guardian Portal & Approvals
 import { PublicWebsite } from './pages/public/PublicWebsite';
+import { AdmissionInfoPage } from './pages/public/AdmissionInfoPage';
 import { TeacherApplicationPage } from './pages/public/TeacherApplicationPage';
 import { GuardianLoginPage } from './pages/guardian/GuardianLoginPage';
 import { GuardianRegisterPage } from './pages/guardian/GuardianRegisterPage';
@@ -237,6 +238,7 @@ const AppContent: React.FC = () => {
     if (path === '/guardian/login') return 'guardian-login';
     if (path === '/guardian/register') return 'guardian-register';
     if (path === '/teacher/application' || path === '/career') return 'teacher-application';
+    if (path === '/admission' || path === '/admission-info') return 'admission-info';
     return 'website';
   };
 
@@ -258,6 +260,7 @@ const AppContent: React.FC = () => {
     else if (page === 'guardian-login') targetPath = '/guardian/login';
     else if (page === 'guardian-register') targetPath = '/guardian/register';
     else if (page === 'teacher-application') targetPath = '/teacher/application';
+    else if (page === 'admission-info') targetPath = '/admission';
 
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath);
@@ -327,6 +330,15 @@ const AppContent: React.FC = () => {
     return (
       <TeacherApplicationPage 
         onBack={() => navigatePublic('website')}
+      />
+    );
+  }
+
+  if (publicPage === 'admission-info') {
+    return (
+      <AdmissionInfoPage
+        onBackToWebsite={() => navigatePublic('website')}
+        onNavigateToPage={(p) => navigatePublic(p)}
       />
     );
   }

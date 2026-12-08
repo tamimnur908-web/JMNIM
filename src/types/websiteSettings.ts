@@ -46,6 +46,28 @@ export interface PublicWebsiteSettings {
   requiredDocuments?: string;
   feeNoticeText?: string;
 
+  // Admission Campaign Controls (Admin-managed)
+  admissionCampaign?: {
+    enabled?: boolean;
+    showAnnouncementBar?: boolean;
+    showHomepageBanner?: boolean;
+    showMobileStickyButton?: boolean;
+    announcementBarText?: string;
+    bannerMainHeading?: string;
+    bannerHighlightedHeading?: string;
+    bannerSupportingText?: string;
+    academicSession?: string;
+    startDate?: string;
+    endDate?: string;
+    eligibilityInfo?: string;
+    departmentAdmissionInfo?: string;
+    residentialInfo?: string;
+    feeStructureInfo?: string;
+    pdfNoticeTitle?: string;
+    pdfNoticeUrl?: string;
+    applicationUrl?: string;
+  };
+
   // Contact & Office Schedule
   contactPhone?: string;
   contactEmail?: string;

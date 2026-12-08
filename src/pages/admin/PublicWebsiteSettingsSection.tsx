@@ -73,6 +73,26 @@ export const PublicWebsiteSettingsSection: React.FC = () => {
     admissionProcedure: currentWebSettings.admissionProcedure || 'নূরানী ও কিতাব বিভাগে সরাসরি অফিস কাউন্টার থেকে ভর্তি ফরম সংগ্রহ করে ভর্তি সম্পন্ন করতে হয়। হিফজ বিভাগে মৌখিক তিলাওয়াত পরীক্ষা সাপেক্ষে ভর্তি নেওয়া হয়।',
     requiredDocuments: currentWebSettings.requiredDocuments || 'শিক্ষার্থীর অনলাইন জন্মনিবন্ধন সনদ, ২ কপি রঙিন ছবি ও পিতা-মাতার জাতীয় পরিচয়পত্রের ফটোকপি।',
     feeNoticeText: currentWebSettings.feeNoticeText || 'দরিদ্র ও এতিম শিক্ষার্থীদের জন্য মাদরাসা তহবিলের পক্ষ থেকে বিশেষ ছাড়ের ব্যবস্থা রয়েছে।',
+    admissionCampaign: {
+      enabled: currentWebSettings.admissionCampaign?.enabled ?? true,
+      showAnnouncementBar: currentWebSettings.admissionCampaign?.showAnnouncementBar ?? true,
+      showHomepageBanner: currentWebSettings.admissionCampaign?.showHomepageBanner ?? true,
+      showMobileStickyButton: currentWebSettings.admissionCampaign?.showMobileStickyButton ?? true,
+      announcementBarText: currentWebSettings.admissionCampaign?.announcementBarText || '📢 ভর্তি বিজ্ঞপ্তি: সকল বিভাগে সীমিত আসনে ভর্তি চলছে।',
+      bannerMainHeading: currentWebSettings.admissionCampaign?.bannerMainHeading || 'ভর্তি চলছে!',
+      bannerHighlightedHeading: currentWebSettings.admissionCampaign?.bannerHighlightedHeading || 'সকল বিভাগে সীমিত আসনে ভর্তি',
+      bannerSupportingText: currentWebSettings.admissionCampaign?.bannerSupportingText || 'ইসলামী আদর্শ, নৈতিক শিক্ষা ও মানসম্মত পাঠদানের সমন্বয়ে আপনার সন্তানের সুন্দর ভবিষ্যৎ গড়তে আমাদের সঙ্গে যুক্ত হোন। আপনার সন্তানকে ইসলামী ও নৈতিক শিক্ষায় শিক্ষিত করতে আজই আমাদের মাদরাসায় ভর্তি কার্যক্রম সম্পন্ন করুন।',
+      academicSession: currentWebSettings.admissionCampaign?.academicSession || '',
+      startDate: currentWebSettings.admissionCampaign?.startDate || '',
+      endDate: currentWebSettings.admissionCampaign?.endDate || '',
+      eligibilityInfo: currentWebSettings.admissionCampaign?.eligibilityInfo || '',
+      departmentAdmissionInfo: currentWebSettings.admissionCampaign?.departmentAdmissionInfo || '',
+      residentialInfo: currentWebSettings.admissionCampaign?.residentialInfo || '',
+      feeStructureInfo: currentWebSettings.admissionCampaign?.feeStructureInfo || '',
+      pdfNoticeTitle: currentWebSettings.admissionCampaign?.pdfNoticeTitle || '',
+      pdfNoticeUrl: currentWebSettings.admissionCampaign?.pdfNoticeUrl || '',
+      applicationUrl: currentWebSettings.admissionCampaign?.applicationUrl || '',
+    },
     contactPhone: currentWebSettings.contactPhone || settings.phone || '০১৬৭০৫২৯৩৩৩',
     contactEmail: currentWebSettings.contactEmail || settings.email || 'tamimnur908@gmail.com',
     contactAddress: currentWebSettings.contactAddress || settings.address || 'জামিয়া মাদীনাতুন নূর ইসলামিয়া মাদরাসা, বাংলাদেশ',
@@ -590,9 +610,189 @@ export const PublicWebsiteSettingsSection: React.FC = () => {
         </div>
       )}
 
-      {/* SUB-TAB 6: ADMISSION & FEES */}
+      {/* SUB-TAB 6: ADMISSION & FEES + CAMPAIGN CONTROLS */}
       {activeSubTab === 'admission' && (
-        <div className="space-y-4 text-xs pt-2">
+        <div className="space-y-5 text-xs pt-2">
+          {/* Campaign Visibility Toggles */}
+          <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+            <h4 className="font-extrabold text-emerald-950 text-sm">ভর্তি ক্যাম্পেইন নিয়ন্ত্রণ (Admission Campaign Controls)</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { key: 'enabled', label: 'ভর্তি ক্যাম্পেইন চালু রাখুন' },
+                { key: 'showAnnouncementBar', label: 'টপ নোটিস বার দেখান' },
+                { key: 'showHomepageBanner', label: 'হোমপেজ ভর্তি ব্যানার দেখান' },
+                { key: 'showMobileStickyButton', label: 'মোবাইল স্টিকি বাটন দেখান' },
+              ].map((toggle) => {
+                const camp = form.admissionCampaign || {};
+                const checked = (camp as Record<string, any>)[toggle.key] !== false;
+                return (
+                  <label key={toggle.key} className="flex items-center gap-2 bg-white p-2.5 rounded-xl border border-emerald-200/80 cursor-pointer font-bold text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          admissionCampaign: {
+                            ...camp,
+                            [toggle.key]: e.target.checked,
+                          },
+                        })
+                      }
+                      className="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                    />
+                    <span>{toggle.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Headings & Announcement Text */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">টপ অ্যানাউন্সমেন্ট বার লেখা (Global Announcement Bar)</label>
+              <input
+                type="text"
+                value={form.admissionCampaign?.announcementBarText || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), announcementBarText: e.target.value } })}
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">মূল শিরোনাম (Main Heading)</label>
+              <input
+                type="text"
+                value={form.admissionCampaign?.bannerMainHeading || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), bannerMainHeading: e.target.value } })}
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">হাইলাইটেড শিরোনাম (Highlighted Heading)</label>
+              <input
+                type="text"
+                value={form.admissionCampaign?.bannerHighlightedHeading || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), bannerHighlightedHeading: e.target.value } })}
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">সহায়ক বিবরণ (Supporting Text)</label>
+              <textarea
+                rows={2}
+                value={form.admissionCampaign?.bannerSupportingText || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), bannerSupportingText: e.target.value } })}
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">শিক্ষাবর্ষ (Academic Session — ঐচ্ছিক)</label>
+              <input
+                type="text"
+                value={form.admissionCampaign?.academicSession || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), academicSession: e.target.value } })}
+                placeholder="যেমন: ২০২৬-২০২৭"
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">শুরুর তারিখ (Start Date)</label>
+                <input
+                  type="date"
+                  value={form.admissionCampaign?.startDate || ''}
+                  onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), startDate: e.target.value } })}
+                  className="w-full p-2 rounded-xl border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">শেষ তারিখ (End Date)</label>
+                <input
+                  type="date"
+                  value={form.admissionCampaign?.endDate || ''}
+                  onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), endDate: e.target.value } })}
+                  className="w-full p-2 rounded-xl border border-slate-300"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Verified Admission Page Details */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">ভর্তি যোগ্যতা (Eligibility Info)</label>
+              <textarea
+                rows={2}
+                value={form.admissionCampaign?.eligibilityInfo || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), eligibilityInfo: e.target.value } })}
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">বিভাগভিত্তিক ভর্তি তথ্য (Department Info)</label>
+              <textarea
+                rows={2}
+                value={form.admissionCampaign?.departmentAdmissionInfo || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), departmentAdmissionInfo: e.target.value } })}
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">আবাসিক / অনাবাসিক / ডে-কেয়ার তথ্য</label>
+              <textarea
+                rows={2}
+                value={form.admissionCampaign?.residentialInfo || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), residentialInfo: e.target.value } })}
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">ভর্তি ফি ও অন্যান্য খরচ (Fee Structure)</label>
+              <textarea
+                rows={2}
+                value={form.admissionCampaign?.feeStructureInfo || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), feeStructureInfo: e.target.value } })}
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">PDF বিজ্ঞপ্তির শিরোনাম (PDF Title)</label>
+              <input
+                type="text"
+                value={form.admissionCampaign?.pdfNoticeTitle || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), pdfNoticeTitle: e.target.value } })}
+                placeholder="যেমন: ভর্তি বিজ্ঞপ্তি PDF"
+                className="w-full p-2.5 rounded-xl border border-slate-300"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">PDF বিজ্ঞপ্তি লিংক (PDF URL)</label>
+              <input
+                type="url"
+                value={form.admissionCampaign?.pdfNoticeUrl || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), pdfNoticeUrl: e.target.value } })}
+                placeholder="https://..."
+                className="w-full p-2.5 rounded-xl border border-slate-300 font-sans"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">কাস্টম আবেদন লিংক (ঐচ্ছিক — খালি রাখলে বিল্ট-ইন ফরম খুলবে)</label>
+              <input
+                type="url"
+                value={form.admissionCampaign?.applicationUrl || ''}
+                onChange={(e) => setForm({ ...form, admissionCampaign: { ...(form.admissionCampaign || {}), applicationUrl: e.target.value } })}
+                placeholder="https://..."
+                className="w-full p-2.5 rounded-xl border border-slate-300 font-sans"
+              />
+            </div>
+          </div>
+
           <div>
             <label className="block font-bold text-slate-700 mb-1">ভর্তি নিয়মাবলী ও প্রক্রিয়া (Admission Guidelines)</label>
             <textarea
