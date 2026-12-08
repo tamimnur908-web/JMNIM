@@ -312,39 +312,54 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({ onNavigateToPage }
 
       <main className="flex-1">
         {/* ========================================================================= */}
-        {/* HIGHLIGHTED ADMISSION NOTICE SPOTLIGHT BANNER (IMMEDIATELY VISIBLE)        */}
+        {/* PROFESSIONAL ADMISSION CAMPAIGN BANNER (IMMEDIATELY VISIBLE ON LOAD)      */}
         {/* ========================================================================= */}
         <section
           aria-label={isBn ? 'ভর্তি বিজ্ঞপ্তি' : 'Admission Notice'}
-          className="relative bg-gradient-to-r from-[#0B382A] via-[#124D3A] to-[#0B382A] text-white border-b-2 border-[#C6A04A] shadow-md"
+          className="relative bg-gradient-to-r from-[#07261C] via-[#0B382A] to-[#07261C] text-white border-b-2 border-[#C6A04A] overflow-hidden"
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex items-start sm:items-center gap-3 min-w-0">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-[#0B382A] text-xs font-extrabold uppercase tracking-wide shrink-0 shadow-sm">
+          <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#C6A04A_1px,transparent_1px)] [background-size:18px_18px] pointer-events-none" />
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 relative z-10">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 min-w-0">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-[#E5B95C] text-[#07261C] text-xs font-extrabold tracking-wide shrink-0 shadow-md w-fit">
                   <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping" />
-                  <span>{isBn ? 'ভর্তি বিজ্ঞপ্তি' : 'ADMISSION OPEN'}</span>
-                </span>
-                <p className="text-xs sm:text-sm font-bold text-amber-50 leading-snug">
-                  {isBn
-                    ? `নতুন শিক্ষাবর্ষে (${settings.currentSessionId || '২০২৬-২০২৭'}) নূরানী, হিফজুল কুরআন, কিতাব, দাওরায়ে হাদিস ও ডে-কেয়ার বিভাগে আবাসিক/অনাবাসিক ভর্তি চলছে!`
-                    : `Admissions Open for Session ${settings.currentSessionId || '2026-2027'} — Nurani, Hifzul Quran, Kitab, Dawra-e-Hadith & Daycare (Residential/Non-Residential)!`}
-                </p>
+                  <span>{isBn ? 'সীমিত আসনে ভর্তি চলছে' : 'LIMITED SEATS — ADMISSION OPEN'}</span>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm sm:text-base font-extrabold text-white leading-snug">
+                    {isBn
+                      ? 'নূরানী, হিফজুল কুরআন, কিতাব, দাওরায়ে হাদিস ও ডে-কেয়ার বিভাগে নতুন ভর্তি চলছে'
+                      : 'Admissions Open for Nurani, Hifzul Quran, Kitab, Dawra-e-Hadith & Daycare'}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-emerald-200/90 font-medium mt-0.5">
+                    {isBn
+                      ? 'আবাসিক ও অনাবাসিক সুব্যবস্থা • বালক-বালিকা পৃথক শাখা • এতিম ও মেধাবীদের জন্য বিশেষ ছাড়'
+                      : 'Residential & Non-Residential • Separate Campuses • Special Waivers for Orphans & Meritorious Students'}
+                  </p>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <button
                   onClick={() => setAdmissionModalOpen(true)}
-                  className="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B382A] text-xs font-extrabold shadow-sm transition active:scale-95 inline-flex items-center gap-1.5"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-[#E5B95C] hover:from-amber-300 hover:to-amber-400 text-[#07261C] text-xs font-extrabold shadow-lg shadow-amber-500/20 transition active:scale-95 inline-flex items-center gap-1.5"
                 >
                   <GraduationCap className="w-4 h-4" />
                   <span>{isBn ? 'অনলাইনে ভর্তি আবেদন' : 'Apply Online'}</span>
                 </button>
+                <a
+                  href={`tel:${web.contactPhone || settings.phone || '01670529333'}`}
+                  className="px-3.5 py-2.5 rounded-xl bg-emerald-800/70 hover:bg-emerald-700 text-amber-200 border border-emerald-500/40 text-xs font-bold transition inline-flex items-center gap-1.5"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>{web.contactPhone || settings.phone || '01670529333'}</span>
+                </a>
                 <button
                   onClick={() => scrollToSection('admission-notice')}
-                  className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs font-bold transition inline-flex items-center gap-1"
+                  className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold transition inline-flex items-center gap-1"
                 >
-                  <span>{isBn ? 'বিস্তারিত বিজ্ঞপ্তি' : 'Read Circular'}</span>
+                  <span>{isBn ? 'বিজ্ঞপ্তি দেখুন' : 'Details'}</span>
                   <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
                 </button>
               </div>
@@ -576,78 +591,118 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({ onNavigateToPage }
         </section>
 
         {/* ========================================================================= */}
-        {/* HIGHLIGHTED ADMISSION CIRCULAR SECTION (ভর্তি বিজ্ঞপ্তি)                  */}
+        {/* PROFESSIONAL ADMISSION POSTER / CIRCULAR SECTION (ভর্তি বিজ্ঞপ্তি)        */}
         {/* ========================================================================= */}
-        <section id="admission-notice" className="scroll-mt-32 py-12 sm:py-16 bg-gradient-to-br from-amber-50 via-[#FFFDF7] to-emerald-50/60 border-b border-amber-200/80">
+        <section id="admission-notice" className="scroll-mt-32 py-14 sm:py-20 bg-gradient-to-b from-[#FAF8F5] via-amber-50/40 to-white border-b border-amber-200/70">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="rounded-3xl bg-white border-2 border-[#C6A04A] shadow-xl overflow-hidden">
-              <div className="bg-gradient-to-r from-[#0B382A] via-[#145A43] to-[#0B382A] px-6 sm:px-8 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-amber-400 text-[#0B382A] flex items-center justify-center shrink-0 shadow">
-                    <GraduationCap className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-[#0B382A] text-[11px] font-extrabold uppercase">
-                        {isBn ? 'ভর্তি চলছে' : 'ADMISSION OPEN'}
-                      </span>
-                      <span className="text-xs text-emerald-200 font-semibold">
-                        {isBn ? `শিক্ষাবর্ষ: ${settings.currentSessionId || '২০২৬-২০২৭'}` : `Session: ${settings.currentSessionId || '2026-2027'}`}
-                      </span>
+            <div className="rounded-3xl bg-white border-2 border-[#C6A04A]/80 shadow-2xl overflow-hidden">
+              {/* Top Ad Poster Header */}
+              <div className="relative bg-gradient-to-br from-[#07261C] via-[#0B382A] to-[#134E3A] px-6 sm:px-10 py-8 text-white overflow-hidden">
+                <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                  <div className="flex items-start sm:items-center gap-4">
+                    <div className="w-16 h-16 rounded-2xl bg-white p-1.5 shadow-xl border-2 border-[#C6A04A] shrink-0">
+                      <img src={web.logoUrl || settings.logoUrl || '/logo.png'} alt="Logo" className="w-full h-full object-contain" />
                     </div>
-                    <h2 className="text-xl sm:text-2xl font-extrabold mt-1">
-                      {isBn ? 'জরুরি ভর্তি বিজ্ঞপ্তি — নতুন শিক্ষাবর্ষ' : 'Official Admission Circular'}
-                    </h2>
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-[#E5B95C] text-[#07261C] text-xs font-extrabold shadow">
+                          <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+                          <span>{isBn ? 'সীমিত আসনে ভর্তি চলছে' : 'LIMITED SEATS — ADMISSION OPEN'}</span>
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-[11px] font-semibold text-emerald-100">
+                          {isBn ? 'আবাসিক • অনাবাসিক • ডে-কেয়ার' : 'Residential • Non-Residential • Daycare'}
+                        </span>
+                      </div>
+                      <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                        {isBn ? 'ভর্তি বিজ্ঞপ্তি — আপনার সন্তানের আদর্শ দ্বীনি ও আধুনিক শিক্ষা' : 'Official Admission Circular'}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-emerald-100/90 max-w-2xl">
+                        {isBn
+                          ? 'পবিত্র কুরআন ও সুন্নাহর আলোকে নৈতিক চরিত্র গঠন এবং যুগোপযোগী শিক্ষার সমন্বয়ে প্রতিটি শিক্ষার্থীকে গড়ে তুলতে আজই ভর্তি সম্পন্ন করুন।'
+                          : 'Enroll your child today for balanced Quranic, moral, and contemporary academic excellence.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
+                    <button
+                      onClick={() => setAdmissionModalOpen(true)}
+                      className="bg-gradient-to-r from-amber-400 to-[#E5B95C] hover:from-amber-300 hover:to-amber-400 text-[#07261C] font-extrabold px-6 py-3.5 rounded-xl shadow-lg transition active:scale-95 text-xs sm:text-sm inline-flex items-center justify-center gap-2"
+                    >
+                      <GraduationCap className="w-4 h-4" />
+                      <span>{isBn ? 'অনলাইনে ভর্তি আবেদন করুন' : 'Apply Online Now'}</span>
+                    </button>
+                    <a
+                      href={`tel:${web.contactPhone || settings.phone || '01670529333'}`}
+                      className="bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold px-5 py-2.5 rounded-xl text-xs inline-flex items-center justify-center gap-2 transition"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-amber-300" />
+                      <span>{isBn ? `সরাসরি কল: ${web.contactPhone || settings.phone || '01670529333'}` : `Call: ${web.contactPhone || settings.phone || '01670529333'}`}</span>
+                    </a>
                   </div>
                 </div>
-
-                <button
-                  onClick={() => setAdmissionModalOpen(true)}
-                  className="bg-amber-400 hover:bg-amber-300 text-[#0B382A] font-extrabold px-6 py-3 rounded-xl shadow-md transition active:scale-95 text-xs sm:text-sm inline-flex items-center justify-center gap-2 shrink-0"
-                >
-                  <GraduationCap className="w-4 h-4" />
-                  <span>{isBn ? 'এখনই ভর্তি আবেদন করুন' : 'Apply for Admission Now'}</span>
-                </button>
               </div>
 
-              <div className="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
-                <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-5 space-y-2">
-                  <h3 className="font-extrabold text-[#0B382A] flex items-center gap-2">
+              {/* 4-Pillar Trust Strip */}
+              <div className="bg-amber-50/70 border-b border-amber-200/70 px-6 sm:px-10 py-3.5 grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-bold text-[#0B382A]">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span>{isBn ? 'দক্ষ ও অভিজ্ঞ হাফেজ-আলেম উস্তাদ' : 'Experienced Scholars & Huffaz'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span>{isBn ? 'সিসিটিভি নিয়ন্ত্রিত নিরাপদ ক্যাম্পাস' : '24/7 CCTV Secured Campus'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span>{isBn ? 'বালক-বালিকা পৃথক ও পর্দাশীল ব্যবস্থা' : 'Separate Campuses for Boys & Girls'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span>{isBn ? 'মানসম্মত খাবার ও আবাসিক তদারকি' : 'Quality Meals & Hostel Care'}</span>
+                </div>
+              </div>
+
+              {/* 3-Column Admission Details */}
+              <div className="p-6 sm:p-10 grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
+                <div className="bg-emerald-50/50 border border-emerald-200 rounded-2xl p-5 space-y-3">
+                  <h3 className="font-extrabold text-[#0B382A] flex items-center gap-2 text-base">
                     <BookOpen className="w-4 h-4 text-[#C6A04A]" />
-                    <span>{isBn ? 'ভর্তিযোগ্য বিভাগসমূহ' : 'Available Departments'}</span>
+                    <span>{isBn ? 'ভর্তিযোগ্য বিভাগসমূহ' : 'Departments Open'}</span>
                   </h3>
-                  <ul className="text-xs text-slate-700 space-y-1.5 leading-relaxed">
-                    <li>• {t.dept1Title} ({t.dept1Feature})</li>
-                    <li>• {t.dept2Title} ({t.dept2Feature})</li>
-                    <li>• {t.dept3Title} ও {t.dept4Title}</li>
-                    <li>• {t.dept5Title} ও {t.dept6Title}</li>
+                  <ul className="text-xs text-slate-700 space-y-2 leading-relaxed font-medium">
+                    <li className="flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-emerald-700" /><span>{t.dept1Title} ({t.dept1Feature})</span></li>
+                    <li className="flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-emerald-700" /><span>{t.dept2Title} ({t.dept2Feature})</span></li>
+                    <li className="flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-emerald-700" /><span>{t.dept3Title} ও {t.dept4Title}</span></li>
+                    <li className="flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-emerald-700" /><span>{t.dept5Title} ও {t.dept6Title}</span></li>
                   </ul>
                 </div>
 
-                <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-5 space-y-2">
-                  <h3 className="font-extrabold text-[#0B382A] flex items-center gap-2">
+                <div className="bg-amber-50/50 border border-amber-200 rounded-2xl p-5 space-y-3">
+                  <h3 className="font-extrabold text-[#0B382A] flex items-center gap-2 text-base">
                     <FileCheck className="w-4 h-4 text-[#C6A04A]" />
-                    <span>{isBn ? 'ভর্তির নিয়ম ও কাগজপত্র' : 'Requirements & Documents'}</span>
+                    <span>{isBn ? 'ভর্তির নিয়ম ও কাগজপত্র' : 'Admission Rules & Docs'}</span>
                   </h3>
                   <p className="text-xs text-slate-700 leading-relaxed">
                     {web.admissionProcedure || (isBn ? 'নূরানী ও কিতাব বিভাগে সরাসরি অফিস বা অনলাইনের মাধ্যমে ভর্তি সম্পন্ন করা হয়। হিফজ বিভাগে মৌখিক তিলাওয়াত পরীক্ষা সাপেক্ষে ভর্তি নেওয়া হয়।' : 'Direct office or online application for Nurani & Kitab; oral recitation test for Hifz.')}
                   </p>
-                  <p className="text-xs font-semibold text-slate-800 pt-1">
-                    {web.requiredDocuments || (isBn ? 'প্রয়োজনীয়: জন্মনিবন্ধন, ২ কপি ছবি ও অভিভাবকের NID ফটোকপি।' : 'Required: Birth certificate, 2 photos & Guardian NID copy.')}
-                  </p>
+                  <div className="bg-white rounded-xl p-3 border border-amber-200/80 text-xs font-semibold text-slate-800">
+                    {web.requiredDocuments || (isBn ? 'প্রয়োজনীয় কাগজপত্র: শিক্ষার্থীর জন্মনিবন্ধন, ২ কপি পাসপোর্ট সাইজ ছবি ও অভিভাবকের NID ফটোকপি।' : 'Required: Birth certificate, 2 photos & Guardian NID copy.')}
+                  </div>
                 </div>
 
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-2.5">
-                  <h3 className="font-extrabold text-[#0B382A] flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-[#C6A04A]" />
-                    <span>{isBn ? 'ভর্তি অফিস ও বিশেষ ছাড়' : 'Office & Special Waivers'}</span>
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+                  <h3 className="font-extrabold text-[#0B382A] flex items-center gap-2 text-base">
+                    <HeartHandshake className="w-4 h-4 text-[#C6A04A]" />
+                    <span>{isBn ? 'বিশেষ সুবিধা ও যোগাযোগ' : 'Special Waivers & Office'}</span>
                   </h3>
-                  <p className="text-xs text-emerald-900 bg-emerald-100/80 border border-emerald-200 rounded-xl px-3 py-2 font-semibold">
+                  <p className="text-xs text-emerald-950 bg-emerald-100 border border-emerald-200 rounded-xl px-3.5 py-2.5 font-bold leading-relaxed">
                     {web.feeNoticeText || (isBn ? 'দরিদ্র ও এতিম শিক্ষার্থীদের জন্য মাদরাসা তহবিল থেকে বিশেষ ছাড়ের ব্যবস্থা রয়েছে।' : 'Special fee waivers available for orphans and underprivileged students.')}
                   </p>
-                  <div className="text-xs text-slate-700 space-y-1">
-                    <p><span className="font-bold">{isBn ? 'যোগাযোগ:' : 'Phone:'}</span> {web.contactPhone || settings.phone || '01670529333'}</p>
-                    <p><span className="font-bold">{isBn ? 'অফিস সময়:' : 'Hours:'}</span> {web.officeHours || (isBn ? 'শনি - বৃহস্পতি: সকাল ৮টা - বিকাল ৫টা' : 'Sat - Thu: 8:00 AM - 5:00 PM')}</p>
+                  <div className="text-xs text-slate-700 space-y-1.5 pt-1">
+                    <p><span className="font-bold text-[#0B382A]">{isBn ? 'ঠিকানা:' : 'Address:'}</span> {isBn ? 'নন্দুয়াইন ২২ নং ওয়ার্ড, গাজীপুর সিটি কর্পোরেশন' : 'Ward 22, Nanduyain, Gazipur'}</p>
+                    <p><span className="font-bold text-[#0B382A]">{isBn ? 'অফিস সময়:' : 'Office Hours:'}</span> {web.officeHours || (isBn ? 'শনি - বৃহস্পতি: সকাল ৮টা - বিকাল ৫টা' : 'Sat - Thu: 8:00 AM - 5:00 PM')}</p>
                   </div>
                 </div>
               </div>
