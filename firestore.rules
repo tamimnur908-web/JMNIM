@@ -373,6 +373,31 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // 16. SIKKHA-STYLE ERP MODULES (LEAVES, HOMEWORK, SERVICES, TASKS)
+    // =========================================================================
+    match /{sikkhaCol}/{docId} {
+      allow read, write: if isActiveUser() && isStaffMember() && (
+        sikkhaCol in [
+          'student_leaves',
+          'homework_diary',
+          'syllabus_items',
+          'sikkha_tasks',
+          'sikkha_notes',
+          'sikkha_sms_logs',
+          'sikkha_hostel',
+          'sikkha_transport',
+          'sikkha_library',
+          'sikkha_daycare',
+          'sikkha_gate_pass',
+          'sikkha_inventory',
+          'sikkha_events',
+          'sikkha_holidays',
+          'sikkha_question_bank'
+        ]
+      );
+    }
+
+    // =========================================================================
     // 14. DEFAULT DENY
     // =========================================================================
     match /{document=**} {

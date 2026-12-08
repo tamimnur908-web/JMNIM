@@ -238,14 +238,21 @@ export const LoginPage: React.FC<{ onBackToWebsite?: () => void }> = ({ onBackTo
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-white via-slate-50 to-emerald-50/25 flex flex-col items-center justify-center p-3 pt-16 sm:p-6 lg:p-8 font-bengali relative overflow-x-hidden selection:bg-emerald-100">
+    <div className="min-h-screen bg-[#F4F5F9] flex flex-col items-center justify-center p-3 pt-16 sm:p-6 lg:p-8 font-bengali relative overflow-x-hidden selection:bg-[#6C3FF5]/20">
+      {/* Sikkha-style Deep Midnight-Violet Top Header Band */}
+      <div className="absolute top-0 left-0 right-0 h-72 bg-gradient-to-br from-[#130D26] via-[#1B1336] to-[#261A4A] overflow-hidden pointer-events-none">
+        <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full border border-white/10" />
+        <div className="absolute -top-12 -right-12 w-48 h-48 rounded-full border border-white/10" />
+        <div className="absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-[#6C3FF5]/15 blur-2xl" />
+      </div>
+
       {/* Language Switcher in Corner */}
       <div className="absolute top-4 left-4 z-20">
-        <div className="flex items-center bg-white/90 backdrop-blur-sm p-1 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex items-center bg-white/10 backdrop-blur-md p-1 rounded-xl border border-white/15 shadow-sm">
           <button
             onClick={() => setLanguage('bn')}
             className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
-              language === 'bn' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              language === 'bn' ? 'bg-[#6C3FF5] text-white shadow-xs' : 'text-purple-100 hover:text-white'
             }`}
           >
             বাংলা
@@ -253,7 +260,7 @@ export const LoginPage: React.FC<{ onBackToWebsite?: () => void }> = ({ onBackTo
           <button
             onClick={() => setLanguage('en')}
             className={`px-3 py-1 text-xs font-bold rounded-lg transition ${
-              language === 'en' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              language === 'en' ? 'bg-[#6C3FF5] text-white shadow-xs' : 'text-purple-100 hover:text-white'
             }`}
           >
             English
@@ -265,7 +272,7 @@ export const LoginPage: React.FC<{ onBackToWebsite?: () => void }> = ({ onBackTo
         <div className="absolute top-4 right-4 z-20">
           <button
             onClick={onBackToWebsite}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-white/90 backdrop-blur-sm border border-slate-200 text-slate-700 hover:text-emerald-800 shadow-sm transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-white/10 backdrop-blur-md border border-white/15 text-white hover:bg-white/20 shadow-sm transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{isBn ? "পাবলিক ওয়েবসাইট" : "Public Website"}</span>
@@ -273,12 +280,10 @@ export const LoginPage: React.FC<{ onBackToWebsite?: () => void }> = ({ onBackTo
         </div>
       )}
 
-      <AnimatedBotanicalCorner />
-
       <div className="w-full max-w-md relative z-10">
         {/* Madrasa Brand Card */}
         <div className="text-center mb-5">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-white p-2 shadow-xl border border-slate-200/80 mb-3 hover:scale-105 transition-transform duration-300">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-white p-2 shadow-xl border border-white/20 mb-3 hover:scale-105 transition-transform duration-300">
             <img 
               src="/logo.png" 
               alt="JMNIM Logo" 
@@ -288,10 +293,10 @@ export const LoginPage: React.FC<{ onBackToWebsite?: () => void }> = ({ onBackTo
               }}
             />
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             {isBn ? "জামিয়া মাদীনাতুন নূর ইসলামিয়া মাদরাসা" : "Jamia Madinatun Nur Islamia Madrasha"}
           </h1>
-          <div className="inline-flex items-center mt-1 px-3 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 font-semibold">
+          <div className="inline-flex items-center mt-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] text-amber-300 font-semibold">
             {isBn ? "স্থাপিত : ২০১৬ইং • মাদরাসা পূর্ণাঙ্গ ডিজিটাল ব্যবস্থাপনা পদ্ধতি" : "Est: 2016 • Integrated Digital ERP System"}
           </div>
         </div>

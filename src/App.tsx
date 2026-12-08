@@ -39,6 +39,10 @@ import { GuardianRegisterPage } from './pages/guardian/GuardianRegisterPage';
 import { GuardianPortal } from './pages/guardian/GuardianPortal';
 import { GuardianApprovalsSection } from './pages/admin/GuardianApprovalsSection';
 import { TeacherApplicationsSection } from './pages/admin/TeacherApplicationsSection';
+import { StudentIdCardsPage } from './pages/sikkha/StudentIdCardsPage';
+import { CertificatesPage } from './pages/sikkha/CertificatesPage';
+import { AcademicExtrasPage } from './pages/sikkha/AcademicExtrasPage';
+import { SikkhaModuleWorkspace } from './pages/sikkha/SikkhaModuleWorkspace';
 
 const PAGE_MODULE_MAP: Record<string, ERPModule> = {
   dashboard: 'dashboard',
@@ -61,10 +65,29 @@ const PAGE_MODULE_MAP: Record<string, ERPModule> = {
   userApprovals: 'userApprovals',
   guardianApprovals: 'userApprovals',
   teacherApplications: 'teachers',
+  idCards: 'students',
+  certificates: 'students',
+  admitResultCards: 'academic',
+  studentLeave: 'attendance',
+  homework: 'academic',
+  syllabus: 'academic',
+  sessionUpgrade: 'academic',
+  holidayCalendar: 'academic',
+  events: 'academic',
+  questionBank: 'academic',
+  hostel: 'students',
+  transport: 'students',
+  library: 'academic',
+  daycare: 'students',
+  gatePass: 'students',
+  inventory: 'accounts',
+  smsCenter: 'notices',
+  myTasks: 'dashboard',
+  myNotes: 'dashboard',
 };
 
 const MainLayout: React.FC = () => {
-  const [currentPage, setCurrentPage] = useState<string>('teacherAttendance');
+  const [currentPage, setCurrentPage] = useState<string>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const { currentUser, userProfile, isSuperAdmin, hasPermission } = useAuth();
   const { settings } = useSettings();
@@ -145,6 +168,33 @@ const MainLayout: React.FC = () => {
         return <SettingsPage initialTab="website" />;
       case 'backupRestore':
         return <BackupRestorePage />;
+      case 'idCards':
+        return <StudentIdCardsPage />;
+      case 'certificates':
+        return <CertificatesPage initialDocType="testimonial" />;
+      case 'admitResultCards':
+        return <CertificatesPage initialDocType="admit" />;
+      case 'studentLeave':
+        return <AcademicExtrasPage mode="studentLeave" />;
+      case 'homework':
+        return <AcademicExtrasPage mode="homework" />;
+      case 'syllabus':
+        return <AcademicExtrasPage mode="syllabus" />;
+      case 'sessionUpgrade':
+        return <AcademicExtrasPage mode="sessionUpgrade" />;
+      case 'hostel':
+      case 'transport':
+      case 'library':
+      case 'daycare':
+      case 'gatePass':
+      case 'inventory':
+      case 'events':
+      case 'holidayCalendar':
+      case 'questionBank':
+      case 'smsCenter':
+      case 'myTasks':
+      case 'myNotes':
+        return <SikkhaModuleWorkspace moduleKey={currentPage} />;
       default:
         return <DashboardPage onNavigate={(p) => setCurrentPage(p)} />;
     }
@@ -167,7 +217,7 @@ const MainLayout: React.FC = () => {
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
         />
-        <main className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden p-3 sm:p-6 lg:p-8 bg-slate-50 print:overflow-visible print:p-0">
+        <main className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden p-3 sm:p-6 lg:p-8 bg-[#F4F5F9] print:overflow-visible print:p-0 print:bg-white">
           <div className="max-w-7xl mx-auto pb-16 min-w-0">
             {renderContent()}
           </div>
@@ -183,7 +233,7 @@ const AppContent: React.FC = () => {
   // Helper to determine initial public view from window.location.pathname
   const getInitialPublicPage = (): string => {
     const path = window.location.pathname.toLowerCase();
-    if (path === '/login' || path === '/erp/login' || path === '/erp') return 'erp-login';
+    if (path === '/login' || path === '/erp/login' || path === '/erp' || path === '/app') return 'erp-login';
     if (path === '/guardian/login') return 'guardian-login';
     if (path === '/guardian/register') return 'guardian-register';
     if (path === '/teacher/application' || path === '/career') return 'teacher-application';

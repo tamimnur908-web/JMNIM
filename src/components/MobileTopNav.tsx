@@ -43,23 +43,23 @@ export const MobileTopNav: React.FC<MobileTopNavProps> = ({ currentPage, onSelec
 
   const currentRole = role || 'staff';
 
-  // Order starting with Teacher GPS Attendance (Check-in/Check-out), then Dashboard, then others
+  // Order starting with Home Dashboard, then Attendance, Fees, Students & new Sikkha modules
   const navItems: NavItem[] = [
-    { id: 'teacherAttendance', module: 'attendance', label: t.teacherAttendance, icon: MapPin, roles: ['admin', 'principal', 'teacher'] },
     { id: 'dashboard', module: 'dashboard', label: t.dashboard, icon: LayoutDashboard, roles: ['admin', 'principal', 'teacher', 'accountant', 'staff'] },
-    { id: 'userApprovals', module: 'userApprovals', label: t.userApprovals, icon: ShieldCheck, roles: ['admin', 'principal'] },
+    { id: 'teacherAttendance', module: 'attendance', label: t.teacherAttendance, icon: MapPin, roles: ['admin', 'principal', 'teacher'] },
+    { id: 'studentAttendance', module: 'attendance', label: t.studentAttendance, icon: CalendarCheck, roles: ['admin', 'principal', 'teacher'] },
+    { id: 'feeManagement', module: 'fees', label: t.feeManagement, icon: Receipt, roles: ['admin', 'principal', 'accountant'] },
     { id: 'students', module: 'students', label: t.students, icon: GraduationCap, roles: ['admin', 'principal', 'teacher', 'accountant', 'staff'] },
     { id: 'admissions', module: 'students', label: t.admissions, icon: UserPlus, roles: ['admin', 'principal', 'teacher', 'accountant', 'staff'] },
-    { id: 'studentAttendance', module: 'attendance', label: t.studentAttendance, icon: CalendarCheck, roles: ['admin', 'principal', 'teacher'] },
     { id: 'teachers', module: 'teachers', label: t.teachers, icon: Users, roles: ['admin', 'principal'] },
-    { id: 'attendanceAudit', module: 'attendance', label: t.attendanceAudit, icon: ClipboardCheck, roles: ['admin', 'principal'] },
-    { id: 'feeManagement', module: 'fees', label: t.feeManagement, icon: Receipt, roles: ['admin', 'principal', 'accountant'] },
     { id: 'teacherSalary', module: 'payroll', label: t.teacherSalary, icon: Wallet, roles: ['admin', 'principal', 'accountant', 'teacher'] },
     { id: 'accounts', module: 'accounts', label: t.accounts, icon: BookOpen, roles: ['admin', 'accountant'] },
     { id: 'routines', module: 'academic', label: t.routines, icon: CalendarDays, roles: ['admin', 'principal', 'teacher'] },
     { id: 'exams', module: 'academic', label: t.exams, icon: Award, roles: ['admin', 'principal', 'teacher'] },
     { id: 'notices', module: 'notices', label: t.notices, icon: Bell, roles: ['admin', 'principal', 'teacher', 'accountant', 'staff'] },
     { id: 'reports', module: 'reports', label: t.reports, icon: FileSpreadsheet, roles: ['admin', 'principal', 'accountant'] },
+    { id: 'userApprovals', module: 'userApprovals', label: t.userApprovals, icon: ShieldCheck, roles: ['admin', 'principal'] },
+    { id: 'attendanceAudit', module: 'attendance', label: t.attendanceAudit, icon: ClipboardCheck, roles: ['admin', 'principal'] },
     { id: 'settings', module: 'settings', label: t.settings, icon: Settings, roles: ['admin'] },
     { id: 'backupRestore', module: 'backupRestore', label: t.backupRestore, icon: Database, roles: ['admin'] },
   ];
@@ -86,7 +86,7 @@ export const MobileTopNav: React.FC<MobileTopNavProps> = ({ currentPage, onSelec
   }, [currentPage]);
 
   return (
-    <div className="lg:hidden w-full bg-slate-900 border-b border-slate-800 shadow-md shrink-0 no-print">
+    <div className="lg:hidden w-full bg-[#130D26] border-b border-white/10 shadow-md shrink-0 no-print">
       <div 
         ref={scrollContainerRef}
         className="flex items-center space-x-2 px-3 py-2 overflow-x-auto no-scrollbar scroll-smooth"
@@ -104,12 +104,12 @@ export const MobileTopNav: React.FC<MobileTopNavProps> = ({ currentPage, onSelec
               className={`
                 shrink-0 flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all select-none
                 ${isActive
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-900/50 scale-102 ring-1 ring-blue-400'
-                  : 'bg-slate-800/90 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+                  ? 'bg-gradient-to-r from-[#6C3FF5] to-[#7C4DFF] text-white shadow-md shadow-[#6C3FF5]/30'
+                  : 'bg-[#1B1336] text-slate-300 hover:text-white border border-white/10'
                 }
               `}
             >
-              <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+              <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : 'text-purple-300/70'}`} />
               <span className="whitespace-nowrap">{item.label}</span>
             </button>
           );
